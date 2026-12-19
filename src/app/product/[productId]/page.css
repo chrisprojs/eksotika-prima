@@ -139,6 +139,10 @@
     flex-direction: column;
   }
 
+  .searchProduct-box{
+    width: 100%;
+  }
+
   .searchProduct-displayer{
     width: 60%;
   }
@@ -166,20 +170,32 @@
   margin-bottom: 0px;
 }
 
-.searchProduct-whatsapp{
+.searchProduct-actions{
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.searchProduct-whatsapp,
+.searchProduct-add-to-cart{
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  align-self: flex-start;
   gap: 8px;
-  min-height: 40px;
-  margin-bottom: 12px;
+  height: 56px;
+  min-height: 56px;
+  box-sizing: border-box;
   padding: 8px 14px;
-  background-color: #1fa855;
-  color: white;
   border-radius: 5px;
+  color: white;
   font-weight: var(--var-font-semibold);
   text-decoration: none;
+}
+
+.searchProduct-whatsapp{
+  background-color: #1fa855;
 }
 
 .searchProduct-whatsapp:hover{
@@ -190,4 +206,19 @@
   width: 22px;
   height: 22px;
   object-fit: contain;
+}
+
+.searchProduct-add-to-cart{
+  border: 0;
+  background: #14532d;
+  cursor: pointer;
+}
+
+.searchProduct-add-to-cart:disabled{
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.searchProduct-cart-message{
+  margin: 0 0 12px;
 }

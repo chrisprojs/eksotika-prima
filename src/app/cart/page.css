@@ -1,0 +1,143 @@
+.cart-page {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.cart-lines {
+  display: grid;
+  gap: 14px;
+}
+
+.cart-line {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 16px;
+  border: 1px solid #d9dfd4;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.cart-line-image {
+  flex: 0 0 100px;
+  width: 100px;
+  height: 100px;
+  object-fit: contain;
+}
+
+.cart-image-placeholder {
+  background: #f0f0f0;
+}
+
+.cart-line-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.cart-line-content h2,
+.cart-summary h2 {
+  margin: 0 0 6px;
+  font-size: 1.1rem;
+}
+
+.cart-line-content p {
+  margin: 4px 0;
+}
+
+.cart-line-total {
+  font-weight: var(--var-font-bold);
+}
+
+.cart-edit-link {
+  display: inline-block;
+  margin-top: 6px;
+  color: #14532d;
+}
+
+.cart-line-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.cart-line-actions label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cart-line-actions input {
+  width: 76px;
+  padding: 6px;
+  border: 1px solid #aaa;
+  border-radius: 4px;
+}
+
+.cart-remove-button {
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: #fce8e6;
+  color: #9b1c1c;
+  cursor: pointer;
+}
+
+.cart-summary,
+.cart-empty {
+  margin-top: 20px;
+  padding: 18px;
+  border-radius: 8px;
+  background: #f5f7f3;
+}
+
+.cart-summary p {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.cart-summary-note {
+  color: #555;
+}
+
+.cart-primary-link {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 10px 14px;
+  border-radius: 5px;
+  background: #14532d;
+  color: #fff;
+  text-decoration: none;
+}
+
+.cart-message {
+  margin: 12px 0;
+}
+
+.cart-message-error {
+  color: #9b1c1c;
+}
+
+@media (max-width: 600px) {
+  .cart-line {
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .cart-line-image {
+    flex-basis: 72px;
+    width: 72px;
+    height: 72px;
+  }
+
+  .cart-line-actions {
+    align-items: flex-start;
+  }
+
+  .cart-line-actions label {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

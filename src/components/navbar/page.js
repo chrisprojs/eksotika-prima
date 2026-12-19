@@ -4,6 +4,7 @@ import "./page.css";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
+import { ShoppingCart } from "lucide-react";
 import {
   getLocaleFromPathname,
   getLocalizedPath,
@@ -33,6 +34,7 @@ function Navbar() {
     pathWithoutLocale === "/product" || pathWithoutLocale.startsWith("/product/");
   const isNewsPage =
     pathWithoutLocale === "/news" || pathWithoutLocale.startsWith("/news/");
+  const isCartPage = pathWithoutLocale === "/cart";
   const closeMenu = () => setClicked(false);
   const localizedPath = (path) => getLocalizedPath(path, locale);
   const toggleDropdown = (name) =>
@@ -197,6 +199,17 @@ function Navbar() {
               onClick={closeMenu}
             >
               {text.news}
+            </Link>
+          </li>
+          <li className="navbar-item">
+            <Link
+              href={localizedPath("/cart")}
+              className={`navbar-link ${isCartPage ? "active" : ""}`}
+              onClick={closeMenu}
+              aria-label={text.cart}
+              title={text.cart}
+            >
+              <ShoppingCart size={22} strokeWidth={2} aria-hidden="true" />
             </Link>
           </li>
           <li className="navbar-item">

@@ -90,6 +90,7 @@ export const dictionary = {
       products: "Produk",
       news: "Berita",
       contact: "Kontak",
+      cart: "Keranjang",
       languageLabel: "Pilih bahasa",
       currencyLabel: "Pilih mata uang",
       indonesia: "ID",
@@ -378,6 +379,10 @@ export const dictionary = {
       priceLabel: "Harga",
       internationalShippingSuffix: "Mendukung Pengiriman Internasional",
       buyWhatsAppButton: "Beli via WhatsApp",
+      addToCart: "Tambah ke keranjang",
+      cartAdded: "Produk ditambahkan ke keranjang.",
+      cartSaveError: "Keranjang tidak dapat disimpan di browser ini.",
+      viewCart: "Lihat keranjang",
       buyWhatsAppMessage(productTitle, variantSize, quantityText, priceText, weightText, totalWeightText) {
         const weightSummary =
           weightText && totalWeightText
@@ -389,6 +394,22 @@ export const dictionary = {
       },
       notFoundTitle: "Produk Tidak Ditemukan",
       notFoundDescription: "Produk tidak tersedia atau telah dihapus.",
+    },
+    cart: {
+      heading: "Keranjang belanja",
+      loading: "Memuat keranjang...",
+      empty: "Keranjang Anda masih kosong.",
+      continueShopping: "Lanjut belanja",
+      quantity: "Jumlah",
+      remove: "Hapus",
+      summary: "Ringkasan",
+      shippingNote: "Biaya pengiriman dihitung terpisah.",
+      editProduct: "Ubah varian",
+      unavailableProduct: "Produk tidak tersedia",
+      unavailableVariant: "Varian ini sudah tidak tersedia.",
+      loadError: "Keranjang tersimpan tidak dapat dibaca.",
+      productsError: "Produk keranjang gagal dimuat. Silakan coba lagi.",
+      saveError: "Perubahan keranjang tidak dapat disimpan.",
     },
     news: {
       heading: "Berita",
@@ -492,6 +513,7 @@ export const dictionary = {
       products: "Products",
       news: "News",
       contact: "Contact",
+      cart: "Cart",
       languageLabel: "Choose language",
       currencyLabel: "Choose currency",
       indonesia: "ID",
@@ -780,6 +802,10 @@ export const dictionary = {
       priceLabel: "Price",
       internationalShippingSuffix: "Support International Shipping",
       buyWhatsAppButton: "Buy via WhatsApp",
+      addToCart: "Add to cart",
+      cartAdded: "Product added to cart.",
+      cartSaveError: "The cart could not be saved in this browser.",
+      viewCart: "View cart",
       buyWhatsAppMessage(productTitle, variantSize, quantityText, priceText, weightText, totalWeightText) {
         const weightSummary =
           weightText && totalWeightText
@@ -791,6 +817,22 @@ export const dictionary = {
       },
       notFoundTitle: "Product Not Found",
       notFoundDescription: "This product is not available or has been removed.",
+    },
+    cart: {
+      heading: "Shopping cart",
+      loading: "Loading cart...",
+      empty: "Your cart is empty.",
+      continueShopping: "Continue shopping",
+      quantity: "Quantity",
+      remove: "Remove",
+      summary: "Summary",
+      shippingNote: "Shipping is calculated separately.",
+      editProduct: "Change variant",
+      unavailableProduct: "Product unavailable",
+      unavailableVariant: "This variant is no longer available.",
+      loadError: "The saved cart could not be read.",
+      productsError: "Cart products could not be loaded. Please try again.",
+      saveError: "Cart changes could not be saved.",
     },
     news: {
       heading: "News",

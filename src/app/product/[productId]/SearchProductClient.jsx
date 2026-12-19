@@ -2,14 +2,26 @@
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
+import Link from "next/link";
+import { ShoppingCartPlus } from "lucide-react";
 import "./page.css";
 import Loading from "@/components/loading/page";
 import DiscountBadge from "@/components/discount/page";
-import { formatCurrency, getTranslations } from "@/lib/i18n";
+import {
+  formatCurrency,
+  getLocalizedPath,
+  getTranslations,
+} from "@/lib/i18n";
 import { cleanProductHtml } from "@/lib/newsHtml";
 import { ContactInformation } from "@/data/ContactInformation";
 import { getProductImageSrc } from "@/lib/productImageSrc";
 import { useCurrency } from "@/components/currencyProvider/CurrencyProvider";
+import {
+  addCartItem,
+  CART_UPDATED_EVENT,
+  readCart,
+  writeCart,
+} from "@/lib/cart";
 
 const WHOLESALE_QUANTITY = "wholesale";
 
@@ -119,6 +131,7 @@ export default function SearchProduct({ product = null, locale = "id" }) {
   // Default price type is always "import" regardless of locale; the user can
   // switch between import and local pricing via the toggle below.
   const [priceType, setPriceType] = useState("import");
+  const [cartMessage, setCartMessage] = useState("");
   const [selectedPrice, setSelectedPrice] = useState(() =>
     getVariantPrice(firstVariant, 1)
   );
@@ -298,6 +311,25 @@ export default function SearchProduct({ product = null, locale = "id" }) {
   )}?text=${encodeURIComponent(buyMessage)}`;
   const detailHtml = cleanProductHtml(currentProduct.detail ?? "");
 
+  const addSelectedToCart = () => {
+    if (isWholesale) return;
+
+    try {
+      const nextCart = addCartItem(readCart(), {
+        productId: Number(currentProduct.productId),
+        variantSize: selectedVariant.size,
+        quantity: selectedQuantity,
+        priceType,
+      });
+      writeCart(nextCart);
+      window.dispatchEvent(new Event(CART_UPDATED_EVENT));
+      setCartMessage(text.cartAdded);
+    } catch (error) {
+      console.error("Unable to save the cart:", error);
+      setCartMessage(text.cartSaveError);
+    }
+  };
+
   return (
     <>
       <div className="page-container searchProduct-container">
@@ -338,21 +370,38 @@ export default function SearchProduct({ product = null, locale = "id" }) {
             </p>
           )}
 
-          <a
-            href={buyWhatsAppUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="searchProduct-whatsapp"
-          >
-            <Image
-              src="/asset/whatsapp-logo.png"
-              alt="WhatsApp"
-              className="searchProduct-whatsapp-icon"
-              width={100}
-              height={100}
-            />
-            {text.buyWhatsAppButton}
-          </a>
+          <div className="searchProduct-actions">
+            <a
+              href={buyWhatsAppUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="searchProduct-whatsapp"
+            >
+              <Image
+                src="/asset/whatsapp-logo.png"
+                alt="WhatsApp"
+                className="searchProduct-whatsapp-icon"
+                width={100}
+                height={100}
+              />
+              {text.buyWhatsAppButton}
+            </a>
+            <button
+              type="button"
+              className="searchProduct-add-to-cart"
+              onClick={addSelectedToCart}
+              disabled={isWholesale}
+            >
+              <ShoppingCartPlus size={18} aria-hidden="true" />
+              {text.addToCart}
+            </button>
+          </div>
+          {cartMessage && (
+            <p className="searchProduct-cart-message" role="status" aria-live="polite">
+              {cartMessage}{" "}
+              <Link href={getLocalizedPath("/cart", locale)}>{text.viewCart}</Link>
+            </p>
+          )}
 
           <p className="searchProduct-text">
             <strong>{text.priceTypeLabel}</strong>
