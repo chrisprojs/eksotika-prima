@@ -29,9 +29,8 @@ export default function CartPage() {
   const locale = getLocaleFromPathname(pathname);
   const text = getTranslations(locale).cart;
   const checkoutText = text.checkout;
-  const productText = getTranslations(locale).productDetail;
   const shippingText = getTranslations(locale).shippingCost;
-  const { formatImport } = useCurrency();
+  const { formatImport, currency, rates } = useCurrency();
   const [cart, setCart] = useState([]);
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -330,6 +329,18 @@ export default function CartPage() {
   const selectedShippingService = shippingServices.find(
     (service) => service.key === selectedCourier
   );
+  const hasForeignExchangeRate =
+    currency !== "IDR" &&
+    Number.isFinite(Number(rates?.[currency])) &&
+    Number(rates[currency]) > 0;
+  const totalProductAmount = totals.import + totals.local;
+  const shippingAmount = Number(selectedShippingService?.price.price);
+  const totalPriceAmount =
+    selectedShippingService &&
+    !lines.some((line) => line.amount === null) &&
+    Number.isFinite(shippingAmount)
+      ? totalProductAmount + shippingAmount
+      : null;
 
   function saveCart(nextCart) {
     try {
@@ -358,10 +369,11 @@ export default function CartPage() {
     saveCart(cart.filter((_, index) => index !== itemIndex));
   }
 
-  function formatLineAmount(amount, priceType) {
-    return priceType === "import"
-      ? formatImport(amount)
-      : formatCurrency(amount, "IDR");
+  function formatCartAmount(amount) {
+    const idrPrice = formatCurrency(amount, "IDR");
+    return hasForeignExchangeRate
+      ? `${formatImport(amount)} ≈ ${idrPrice}`
+      : idrPrice;
   }
 
   function getCountryName(country) {
@@ -501,12 +513,11 @@ export default function CartPage() {
                   <div className="cart-line-content">
                     <h2>{line.product?.title || text.unavailableProduct}</h2>
                     <p>{line.variant?.size || line.variantSize}</p>
-                    <p>{line.priceType === "import" ? productText.importPrice : productText.localPrice}</p>
                     {line.amount === null ? (
                       <p className="cart-message-error">{text.unavailableVariant}</p>
                     ) : (
                       <p className="cart-line-total">
-                        {formatLineAmount(line.amount, line.priceType)}
+                        {formatCartAmount(line.amount)}
                       </p>
                     )}
                   </div>
@@ -563,7 +574,12 @@ export default function CartPage() {
                 )}
 
                 <label htmlFor="cart-shipping-country">
-                  {checkoutText.countryLabel}
+                  <span>
+                    {checkoutText.countryLabel}{" "}
+                    <span className="cart-required-marker" aria-hidden="true">
+                      *
+                    </span>
+                  </span>
                 </label>
                 <div className="cart-country-field">
                   <input
@@ -632,7 +648,12 @@ export default function CartPage() {
                 )}
 
                 <fieldset className="cart-shipping-services">
-                  <legend>{checkoutText.courierLabel}</legend>
+                  <legend>
+                    {checkoutText.courierLabel}{" "}
+                    <span className="cart-required-marker" aria-hidden="true">
+                      *
+                    </span>
+                  </legend>
                   {isLoadingQuote && (
                     <p role="status">{checkoutText.loadingRates}</p>
                   )}
@@ -714,7 +735,7 @@ export default function CartPage() {
                           )}
                         </dl>
                       </span>
-                      <strong>{formatImport(service.price.price)}</strong>
+                      <strong>{formatCartAmount(service.price.price)}</strong>
                     </label>
                   ))}
                 </fieldset>
@@ -727,7 +748,12 @@ export default function CartPage() {
                 )}
                 <form onSubmit={saveCheckoutProfile}>
                   <label>
-                    {checkoutText.name}
+                    <span>
+                      {checkoutText.name}{" "}
+                      <span className="cart-required-marker" aria-hidden="true">
+                        *
+                      </span>
+                    </span>
                     <input
                       type="text"
                       autoComplete="name"
@@ -749,7 +775,12 @@ export default function CartPage() {
                     )}
                   </label>
                   <label>
-                    {checkoutText.address}
+                    <span>
+                      {checkoutText.address}{" "}
+                      <span className="cart-required-marker" aria-hidden="true">
+                        *
+                      </span>
+                    </span>
                     <textarea
                       autoComplete="street-address"
                       maxLength="500"
@@ -776,7 +807,12 @@ export default function CartPage() {
                     )}
                   </label>
                   <label>
-                    {checkoutText.postalCode}
+                    <span>
+                      {checkoutText.postalCode}{" "}
+                      <span className="cart-required-marker" aria-hidden="true">
+                        *
+                      </span>
+                    </span>
                     <input
                       type="text"
                       autoComplete="postal-code"
@@ -879,21 +915,26 @@ export default function CartPage() {
 
           <section className="cart-summary" aria-label={text.summary}>
             <h2>{text.summary}</h2>
-            {totals.import > 0 && (
-              <p>{productText.importPrice}: <strong>{formatImport(totals.import)}</strong></p>
-            )}
-            {totals.local > 0 && (
-              <p>{productText.localPrice}: <strong>{formatCurrency(totals.local, "IDR")}</strong></p>
+            {totalProductAmount > 0 && (
+              <p>
+                {text.totalProductPrice}:{" "}
+                <strong>{formatCartAmount(totalProductAmount)}</strong>
+              </p>
             )}
             {selectedShippingService && (
               <p>
                 {checkoutText.selectedCourier}:{" "}
                 <strong>
-                  {formatImport(selectedShippingService.price.price)}
+                  {formatCartAmount(selectedShippingService.price.price)}
                 </strong>
               </p>
             )}
-            <p className="cart-summary-note">{text.shippingNote}</p>
+            {totalPriceAmount !== null && (
+              <p className="cart-summary-total">
+                <strong>{text.totalPrice}</strong>
+                <strong>{formatCartAmount(totalPriceAmount)}</strong>
+              </p>
+            )}
             <Link className="cart-primary-link" href={getLocalizedPath("/product", locale)}>
               {text.continueShopping}
             </Link>

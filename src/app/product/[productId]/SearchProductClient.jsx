@@ -370,7 +370,7 @@ export default function SearchProduct({ product = null, locale = "id" }) {
   const detailHtml = cleanProductHtml(currentProduct.detail ?? "");
 
   const addSelectedToCart = () => {
-    if (isWholesale) return;
+    if (isWholesale || priceType === "local") return;
 
     try {
       const nextCart = addCartItem(readCart(), {
@@ -445,15 +445,17 @@ export default function SearchProduct({ product = null, locale = "id" }) {
               />
               {text.buyWhatsAppButton}
             </a>
-            <button
-              type="button"
-              className="searchProduct-add-to-cart"
-              onClick={addSelectedToCart}
-              disabled={isWholesale}
-            >
-              <ShoppingCartPlus size={18} aria-hidden="true" />
-              {text.addToCart}
-            </button>
+            {priceType !== "local" && (
+              <button
+                type="button"
+                className="searchProduct-add-to-cart"
+                onClick={addSelectedToCart}
+                disabled={isWholesale}
+              >
+                <ShoppingCartPlus size={18} aria-hidden="true" />
+                {text.addToCart}
+              </button>
+            )}
           </div>
           {cartMessage && (
             <p className="searchProduct-cart-message" role="status" aria-live="polite">

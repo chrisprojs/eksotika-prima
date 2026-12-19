@@ -88,6 +88,11 @@
   font-weight: var(--var-font-bold);
 }
 
+.cart-required-marker {
+  color: #b91c1c;
+  font-weight: var(--var-font-bold);
+}
+
 .cart-line-actions {
   display: flex;
   flex-direction: column;
@@ -325,8 +330,11 @@
   gap: 16px;
 }
 
-.cart-summary-note {
-  color: #555;
+.cart-summary-total {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #d9dfd4;
+  font-weight: var(--var-font-bold);
 }
 
 .cart-primary-link {
