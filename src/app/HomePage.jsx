@@ -9,6 +9,7 @@ import FaqSection from "@/components/faqSection/page";
 import { getTranslations } from "@/lib/i18n";
 import "@/app/page.css";
 import ImportShippingSection from "@/components/importShippingSection/page";
+import CheckShippingCostSection from "@/components/checkShippingCostSection/page";
 import OrganizationJsonLd from "@/components/structuredData/OrganizationJsonLd";
 
 export default function HomePage({ locale = "id" }) {
@@ -47,6 +48,9 @@ export default function HomePage({ locale = "id" }) {
       </div>
       <div className="page-container">
         <ImportShippingSection locale={locale} />
+      </div>
+      <div className="page-container page-grey">
+        <CheckShippingCostSection locale={locale} />
       </div>
       <div className="page-container page-grey">
         <ReasonSection locale={locale}/>
