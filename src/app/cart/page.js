@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCurrency } from "@/components/currencyProvider/CurrencyProvider";
+import { ContactInformation } from "@/data/ContactInformation";
 import { getProductImageSrc } from "@/lib/productImageSrc";
 import {
   CART_UPDATED_EVENT,
@@ -341,6 +342,25 @@ export default function CartPage() {
     Number.isFinite(shippingAmount)
       ? totalProductAmount + shippingAmount
       : null;
+  const canCheckoutViaWhatsApp =
+    !loading &&
+    !isLoadingProfile &&
+    !isLoadingQuote &&
+    cart.length > 0 &&
+    lines.every((line) => line.product && line.variant && line.amount !== null) &&
+    Boolean(
+      selectedCountry &&
+        selectedShippingService &&
+        totalPriceAmount !== null &&
+        checkoutProfile.name.trim() &&
+        checkoutProfile.address.trim() &&
+        checkoutProfile.postalCode.trim()
+    );
+  const whatsappCheckoutUrl = canCheckoutViaWhatsApp
+    ? `https://wa.me/${ContactInformation.whatsappNumber.replace(/\D/g, "")}?text=${encodeURIComponent(
+        buildWhatsAppMessage()
+      )}`
+    : null;
 
   function saveCart(nextCart) {
     try {
@@ -466,6 +486,54 @@ export default function CartPage() {
     return new Intl.NumberFormat(locale === "id" ? "id-ID" : "en-US", {
       maximumFractionDigits: 3,
     }).format(weight);
+  }
+
+  function buildWhatsAppMessage() {
+    const itemDetails = lines.map(
+      (line, index) =>
+        `*${index + 1}. ${line.product.title}*\n` +
+        `   ${checkoutText.variantLabel}: ${line.variant.size}\n` +
+        `   ${text.quantity}: ${line.quantity}\n` +
+        `   ${checkoutText.subtotalLabel}: ${formatCartAmount(line.amount)}`
+    );
+    const optionalReceiptDetails = [
+      checkoutProfile.phone.trim()
+        ? `${checkoutText.phone}: ${checkoutProfile.phone.trim()}`
+        : null,
+      checkoutProfile.email.trim()
+        ? `${checkoutText.email}: ${checkoutProfile.email.trim()}`
+        : null,
+    ].filter(Boolean);
+
+    return [
+      checkoutText.whatsappGreeting,
+      "",
+      `*${checkoutText.whatsappItemsHeading}*`,
+      ...itemDetails,
+      "",
+      `*${checkoutText.whatsappDestinationHeading}*`,
+      `${checkoutText.countryLabel}: ${getCountryName(selectedCountry)}`,
+      "",
+      `*${checkoutText.whatsappShippingHeading}*`,
+      `${checkoutText.selectedShippingServiceLabel}: ${shippingText.serviceNames[selectedShippingService.key]}`,
+      `${checkoutText.packageWeight}: ${formatWeight(totalWeight)} ${shippingText.kilogram}`,
+      `${checkoutText.chargeableWeight}: ${shippingWeight} ${shippingText.kilogram}`,
+      `${checkoutText.estimatedDelivery}: ${selectedShippingService.rule.estimation_from}–${selectedShippingService.rule.estimation_to} ${shippingText.days}`,
+      `${checkoutText.shippingCostLabel}: ${formatCartAmount(shippingAmount)}`,
+      "",
+      `*${checkoutText.whatsappReceiptHeading}*`,
+      `${checkoutText.name}: ${checkoutProfile.name.trim()}`,
+      `${checkoutText.address}: ${checkoutProfile.address.trim()}`,
+      `${checkoutText.postalCode}: ${checkoutProfile.postalCode.trim()}`,
+      ...optionalReceiptDetails,
+      "",
+      `*${checkoutText.whatsappSummaryHeading}*`,
+      `${text.totalProductPrice}: ${formatCartAmount(totalProductAmount)}`,
+      `${checkoutText.shippingCostLabel}: ${formatCartAmount(shippingAmount)}`,
+      `*${text.totalPrice}: ${formatCartAmount(totalPriceAmount)}*`,
+      "",
+      checkoutText.whatsappClosing,
+    ].join("\n");
   }
 
   return (
@@ -935,9 +1003,43 @@ export default function CartPage() {
                 <strong>{formatCartAmount(totalPriceAmount)}</strong>
               </p>
             )}
-            <Link className="cart-primary-link" href={getLocalizedPath("/product", locale)}>
-              {text.continueShopping}
-            </Link>
+            {whatsappCheckoutUrl ? (
+              <a
+                className="cart-whatsapp-button"
+                href={whatsappCheckoutUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Image
+                  src="/asset/whatsapp-logo.png"
+                  alt=""
+                  className="cart-whatsapp-icon"
+                  width={22}
+                  height={22}
+                />
+                {checkoutText.checkoutViaWhatsApp}
+              </a>
+            ) : (
+              <>
+                <button
+                  className="cart-whatsapp-button"
+                  type="button"
+                  disabled
+                >
+                  <Image
+                    src="/asset/whatsapp-logo.png"
+                    alt=""
+                    className="cart-whatsapp-icon"
+                    width={22}
+                    height={22}
+                  />
+                  {checkoutText.checkoutViaWhatsApp}
+                </button>
+                <p className="cart-checkout-hint">
+                  {checkoutText.completeCheckoutForWhatsApp}
+                </p>
+              </>
+            )}
           </section>
         </>
       )}

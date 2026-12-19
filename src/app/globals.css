@@ -39,6 +39,7 @@ body{
 }
 
 .page-layout {
+  flex: 1 0 auto;
   padding-top: 80px;
 }
 
@@ -59,6 +60,9 @@ body{
 }
 
 .app-container {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
   position: relative; /* Ensure this is relative so children can use absolute positioning */
   overflow: hidden;
 }
