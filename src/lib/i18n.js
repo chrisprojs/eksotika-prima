@@ -383,15 +383,6 @@ export const dictionary = {
       cartAdded: "Produk ditambahkan ke keranjang.",
       cartSaveError: "Keranjang tidak dapat disimpan di browser ini.",
       viewCart: "Lihat keranjang",
-      buyWhatsAppMessage(productTitle, variantSize, quantityText, priceText, weightText, totalWeightText) {
-        const weightSummary =
-          weightText && totalWeightText
-            ? ` Berat per paket: ${weightText} kg. Total berat: ${totalWeightText} kg.`
-            : weightText
-              ? ` Berat per paket: ${weightText} kg.`
-              : "";
-        return `Halo, saya mau beli ${productTitle} - ${variantSize} (${quantityText}).${weightSummary} Harga: ${priceText}.`;
-      },
       notFoundTitle: "Produk Tidak Ditemukan",
       notFoundDescription: "Produk tidak tersedia atau telah dihapus.",
     },
@@ -871,15 +862,6 @@ export const dictionary = {
       cartAdded: "Product added to cart.",
       cartSaveError: "The cart could not be saved in this browser.",
       viewCart: "View cart",
-      buyWhatsAppMessage(productTitle, variantSize, quantityText, priceText, weightText, totalWeightText) {
-        const weightSummary =
-          weightText && totalWeightText
-            ? ` Weight per package: ${weightText} kg. Total weight: ${totalWeightText} kg.`
-            : weightText
-              ? ` Weight per package: ${weightText} kg.`
-              : "";
-        return `Hello, I want to buy ${productTitle} - ${variantSize} (${quantityText}).${weightSummary} Price: ${priceText}.`;
-      },
       notFoundTitle: "Product Not Found",
       notFoundDescription: "This product is not available or has been removed.",
     },

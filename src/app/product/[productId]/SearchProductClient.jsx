@@ -177,7 +177,9 @@ export default function SearchProduct({ product = null, locale = "id" }) {
   const router = useRouter();
   const pathname = usePathname();
   const text = getTranslations(locale).productDetail;
-  const { formatImport } = useCurrency();
+  const cartText = getTranslations(locale).cart;
+  const checkoutText = cartText.checkout;
+  const { formatImport, currency, rates } = useCurrency();
   const firstVariant = getFirstVariant(product);
   const [currentProduct] = useState(product);
   const [selectedVariant, setSelectedVariant] = useState(firstVariant);
@@ -346,6 +348,15 @@ export default function SearchProduct({ product = null, locale = "id" }) {
   const selectedPriceText = isWholesale
     ? text.wholesalePriceText
     : formatActivePrice(selectedPrice);
+  const hasForeignExchangeRate =
+    priceType === "import" &&
+    currency !== "IDR" &&
+    Number.isFinite(Number(rates?.[currency])) &&
+    Number(rates[currency]) > 0;
+  const selectedPriceMessage =
+    !isWholesale && hasForeignExchangeRate
+      ? `${selectedPriceText} ≈ ${formatCurrency(selectedPrice, "IDR")}`
+      : selectedPriceText;
   const selectedWeight = formatVariantWeight(selectedVariant.weight);
   const selectedTotalWeight =
     isWholesale || selectedWeight === null
@@ -353,17 +364,15 @@ export default function SearchProduct({ product = null, locale = "id" }) {
       : formatVariantWeight(
           Number(selectedVariant.weight) * getValidQuantity(selectedQuantity, selectedVariant)
         );
-  const buyMessage =
-    typeof text.buyWhatsAppMessage === "function"
-      ? text.buyWhatsAppMessage(
-          currentProduct.title,
-          selectedVariant.size,
-          selectedQuantityText,
-          selectedPriceText,
-          selectedWeight,
-          selectedTotalWeight
-        )
-      : `Halo, saya mau beli ${currentProduct.title} - ${selectedVariant.size} (${selectedQuantityText}). Berat: ${selectedTotalWeight ?? selectedWeight ?? "-"} kg. Harga: ${selectedPriceText}.`;
+  const buyMessage = [
+    checkoutText.whatsappGreeting,
+    "",
+    `*${checkoutText.whatsappItemsHeading}*`,
+    `*1. ${currentProduct.title}*`,
+    `   ${checkoutText.variantLabel}: ${selectedVariant.size}`,
+    `   ${cartText.quantity}: ${selectedQuantityText}`,
+    `   ${checkoutText.subtotalLabel}: ${selectedPriceMessage}`,
+  ].join("\n");
   const buyWhatsAppUrl = `https://wa.me/${getWhatsAppNumber(
     ContactInformation.whatsappNumber
   )}?text=${encodeURIComponent(buyMessage)}`;
