@@ -23,6 +23,7 @@ function getVariantCreateData(variants = []) {
   return variants.map((variant) => ({
     picture: variant.picture,
     size: variant.size,
+    weight: typeof variant.weight === "number" ? variant.weight : 0,
     fromPrice: variant.fromPrice,
     price: variant.price,
     dozenPrice: variant.dozenPrice || null,

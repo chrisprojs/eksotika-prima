@@ -6,7 +6,10 @@ Eksotika Prima is a rub oil supplier from Makassar to Jakarta. This website help
 
 ## Database setup
 
-This project uses one Prisma setup and one Turso libSQL database.
+Product data remains in the website's main Turso libSQL database. News and
+news-to-product links are stored in a separate libSQL database and queried
+directly by Next.js; related products remain in the main database and are
+hydrated using the saved product IDs.
 
 ```txt
 prisma/schema.prisma
@@ -18,10 +21,22 @@ prisma/migrations/
 DATABASE_URL + TURSO_AUTH_TOKEN
         |
         v
-Turso libSQL database
+Main Turso libSQL database
         |
         v
-Product + Variant + News + NewsProduct tables
+Product + Variant tables
+
+prisma/news/schema.prisma
+        |
+        v
+prisma/news/migrations/
+        |
+        v
+NEWS_DATABASE_URL + NEWS_TURSO_AUTH_TOKEN
+        |
+        v
+Separate news libSQL database
+News + NewsProduct (product IDs only)
 ```
 
 Main files:
@@ -30,6 +45,9 @@ Main files:
 prisma/schema.prisma
 prisma/migrations/
 src/lib/prisma.js
+prisma/news/schema.prisma
+prisma/news/migrations/
+src/lib/newsPrisma.js
 ```
 
 Environment variables:
@@ -37,7 +55,29 @@ Environment variables:
 ```env
 DATABASE_URL="libsql://your-database-name.turso.io"
 TURSO_AUTH_TOKEN="your-turso-token"
+NEWS_DATABASE_URL="libsql://your-separate-news-database.turso.io"
+NEWS_TURSO_AUTH_TOKEN="your-news-database-token"
+# Optional override for the shipping API only (news does not use this API)
+BACKEND_API_URL="https://eksotika-prima-backend-general.vercel.app/api/v1"
 ```
+
+If both databases use the same Turso token, `NEWS_TURSO_AUTH_TOKEN` can be
+omitted. Keep database credentials server-only; do not use the `NEXT_PUBLIC_`
+prefix.
+
+## Cart shipping details
+
+The cart saves recipient details in an AES-256-GCM encrypted, HttpOnly,
+SameSite=Lax cookie that expires after 90 days. Generate a secret with:
+
+```powershell
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
+```
+
+Set the generated value as `CHECKOUT_COOKIE_SECRET` in `.env.local` and in the
+production hosting environment. Keep it server-only; do not use a
+`NEXT_PUBLIC_` variable or commit the secret. The cart uses the shipping API's
+country search and ECO, REGULAR, and EXPRESS rate quotes.
 
 Generate Prisma client:
 
@@ -51,15 +91,23 @@ Create a new migration after changing `prisma/schema.prisma`:
 npx prisma migrate dev --name your_migration_name --create-only
 ```
 
-Apply migrations to Turso:
+Apply main database migrations to Turso:
 
 Prisma CLI cannot apply migrations directly to `libsql://` with this setup. Apply the SQL files to Turso using Turso CLI or a libSQL script.
 
 ```powershell
 Get-Content -Raw .\prisma\migrations\20251110173201_init\migration.sql | turso db shell YOUR_DB_NAME
-Get-Content -Raw .\prisma\migrations\20260628001000_add_news\migration.sql | turso db shell YOUR_DB_NAME
 ```
 
+For a new news database, apply its migration to that database instead:
+
+```powershell
+Get-Content -Raw .\prisma\news\migrations\20261219140000_init_news\migration.sql | turso db shell YOUR_NEWS_DB_NAME
+```
+
+Apply later news migrations from `prisma/news/migrations/` to the same news
+database, in timestamp order. Turso migrations are applied from SQL because
+Prisma Migrate does not connect directly to `libsql://` with this adapter.
 
 ## Database localization
 
@@ -71,16 +119,16 @@ If English text is missing, that row is not shown on English pages.
 Browser opens /en/product/1 or /en/news/story
         |
         v
-Next.js page sends locale="en"
+Next.js reads localized news directly from the separate news database
         |
         v
-Prisma reads the same Product / News row
+Next.js loads linked Product records from the main database
         |
         v
-src/lib/dbLocalization.js reads JSON from title, summary, etc.
+Product text uses src/lib/dbLocalization.js
         |
         v
-Page shows JSON value for "en". Rows without "en" are hidden
+Page shows localized news and products. News without an English slug is hidden
 ```
 
 JSON column pattern:
@@ -96,7 +144,7 @@ Main fields that can contain localized JSON:
 
 ```txt
 Product: title, merk, detail
-News:    slug, title, summary, contentHtml
+News:    slug, title, summary, contentHtml (stored in news-db)
 
 `produsen` stays plain text and is not localized.
 
@@ -138,22 +186,6 @@ SET title = json_set(
         'Original multipurpose rubbing balm.'
     )
 WHERE productId = 39;
-```
-
-Example news English slug update:
-
-```sql
-UPDATE News
-SET slug = json_set(
-        CASE WHEN json_valid(slug) AND json_type(slug) = 'object'
-             THEN slug
-             ELSE json_object('id', slug)
-        END,
-        '$.en',
-        '5-rubbing-oils-to-help-relieve-stomach-aches'
-    )
-WHERE slug = '5-minyak-gosok-yang-dapat-membantu-meredakan-sakit-perut'
-   OR (json_valid(slug) AND json_extract(slug, '$.id') = '5-minyak-gosok-yang-dapat-membantu-meredakan-sakit-perut');
 ```
 
 Example product update by API:
@@ -206,9 +238,31 @@ Example news create body with JSON text:
   "productIds": [1]
 }
 ```
-## Dynamic news page
+## Set up the separate news database
 
-The news page uses the same Prisma database as products.
+Generate both Prisma clients and apply the news database migration:
+
+```powershell
+npm run prisma:generate
+Get-Content -Raw .\prisma\news\migrations\20261219140000_init_news\migration.sql | turso db shell YOUR_NEWS_DB_NAME
+```
+
+For existing news in the main database, set both database URLs and run the
+copy before applying the main database migration that removes its old news
+tables:
+
+```powershell
+npm run news:transfer
+```
+
+The transfer preserves news IDs, localized text, publication dates, and
+related product IDs. It can be rerun to sync records and links. After
+confirming the transfer, apply
+`prisma/migrations/20261219140000_move_news_to_separate_database/migration.sql`
+to the main database to remove its old `News` and `NewsProduct` tables. Do not
+apply that drop migration before the transfer completes.
+
+## Dynamic news page
 
 Flow:
 
@@ -216,10 +270,12 @@ Flow:
 Admin sends news HTML + product IDs
         |
         v
-/api/news
+/api/news -> separate news database
         |
         v
-Database tables: News + NewsProduct
+News + NewsProduct tables (product IDs only)
+        |
+        +--> Next.js loads related products from the main database
         |
         v
 /news/[slug]
@@ -235,7 +291,7 @@ Main files:
 src/app/news/page.js
 src/app/news/[slug]/page.js
 src/app/api/news/route.js
-src/lib/newsData.js
+src/app/api/news/newsService.js
 src/lib/newsHtml.js
 ```
 

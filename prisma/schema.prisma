@@ -15,13 +15,13 @@ model Product {
   produsen     String
   detail       String
   variants     Variant[]
-  newsProducts NewsProduct[]
 }
 
 model Variant {
   variantId        Int     @id @default(autoincrement())
   size             String
   picture          String
+  weight           Float   @default(0)
   fromPrice        Int
   price            Int
   dozenPrice       Int?
@@ -29,29 +29,6 @@ model Variant {
   importDozenPrice Int?
   productId        Int
   product          Product @relation(fields: [productId], references: [productId], onDelete: Cascade)
-}
-
-model News {
-  newsId      Int           @id @default(autoincrement())
-  slug        String        @unique
-  title       String
-  category    String        @default("Education")
-  summary     String
-  contentHtml String
-  coverImage  String?
-  isPublished Boolean       @default(true)
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
-  products    NewsProduct[]
-}
-
-model NewsProduct {
-  newsId    Int
-  productId Int
-  news      News    @relation(fields: [newsId], references: [newsId], onDelete: Cascade)
-  product   Product @relation(fields: [productId], references: [productId], onDelete: Cascade)
-
-  @@id([newsId, productId])
 }
 
 model AppConfig {

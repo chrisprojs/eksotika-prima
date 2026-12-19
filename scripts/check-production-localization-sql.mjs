@@ -44,12 +44,10 @@ function splitSqlStatements(sql) {
 const sql = fs.readFileSync(sqlPath, "utf8");
 const statements = splitSqlStatements(sql);
 const productUpdates = statements.filter((statement) => statement.startsWith('UPDATE "Product"')).length;
-const newsUpdates = statements.filter((statement) => statement.startsWith('UPDATE "News"')).length;
 
 console.log(JSON.stringify({
   statements: statements.length,
   productUpdates,
-  newsUpdates,
   hasBegin: statements.some((statement) => statement === "BEGIN TRANSACTION"),
   hasCommit: statements.some((statement) => statement === "COMMIT"),
 }, null, 2));

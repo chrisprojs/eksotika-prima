@@ -32,7 +32,7 @@
 }
 
 .news-section-group-header a {
-  color: #208000;
+  color: var(--color-brand-primary);
   font-weight: var(--var-font-semibold);
   text-decoration: none;
   white-space: nowrap;

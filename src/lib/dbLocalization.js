@@ -184,22 +184,7 @@ export function localizeProducts(products = [], locale = defaultLocale) {
 
 export function localizeNews(news, locale = defaultLocale) {
   if (!isNewsLocalized(news, locale)) return null;
-
-  const localizedNews = applyJsonLocalization(news, newsLocalizedFields, locale);
-
-  if (!localizedNews?.products) {
-    return localizedNews;
-  }
-
-  return {
-    ...localizedNews,
-    products: localizedNews.products
-      .filter((item) => isProductLocalized(item.product, locale))
-      .map((item) => ({
-        ...item,
-        product: localizeProduct(item.product, locale),
-      })),
-  };
+  return applyJsonLocalization(news, newsLocalizedFields, locale);
 }
 
 export function localizeNewsList(newsList = [], locale = defaultLocale) {

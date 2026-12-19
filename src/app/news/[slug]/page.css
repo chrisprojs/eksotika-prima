@@ -12,7 +12,7 @@
 .news-back-link {
   display: inline-block;
   margin-bottom: 16px;
-  color: #208000;
+  color: var(--color-brand-primary);
   text-decoration: none;
   font-weight: var(--var-font-semibold);
 }
@@ -74,7 +74,7 @@
 }
 
 .news-html-content a {
-  color: #208000;
+  color: var(--color-brand-primary);
 }
 
 .news-product-panel {
@@ -135,7 +135,7 @@
 }
 
 .news-product-card span {
-  color: #208000;
+  color: var(--color-brand-primary);
   font-size: 14px;
 }
 

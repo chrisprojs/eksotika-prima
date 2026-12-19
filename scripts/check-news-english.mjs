@@ -1,35 +1,33 @@
-import prisma from "../src/lib/prisma.js";
+import { loadEnvConfig } from "@next/env";
 
-const rows = await prisma.news.findMany({
-  select: { newsId: true, slug: true, title: true, summary: true, contentHtml: true },
-  orderBy: { newsId: "asc" },
-});
-
-function json(value) {
-  try { return JSON.parse(value); } catch { return {}; }
+loadEnvConfig(process.cwd());
+const backendURL =
+  process.env.BACKEND_API_URL ||
+  "https://eksotika-prima-backend-general.vercel.app/api/v1";
+const response = await fetch(
+  `${backendURL.replace(/\/+$/, "")}/news/llms`,
+);
+if (!response.ok) {
+  throw new Error(`News API request failed (${response.status})`);
 }
 
+const rows = await response.json();
 const report = rows.map((row) => {
-  const slug = json(row.slug);
-  const title = json(row.title);
-  const summary = json(row.summary);
-  const content = json(row.contentHtml);
-  const fields = { slug: slug.en, title: title.en, summary: summary.en, contentHtml: content.en };
+  const { slug, title, summary, contentHtml } = row.localized?.en || {};
+  const fields = { slug, title, summary, contentHtml };
   const badFields = Object.entries(fields)
     .filter(([, value]) => typeof value === "string" && /â|Ã|�|\.\.\.<\/p>|\.\.\.$/.test(value))
     .map(([field]) => field);
 
   return {
     newsId: row.newsId,
-    idSlug: slug.id,
-    enSlug: slug.en,
-    enTitleLength: title.en?.length || 0,
-    enSummaryLength: summary.en?.length || 0,
-    enContentLength: content.en?.length || 0,
+    enSlug: slug || "",
+    enTitleLength: title?.length || 0,
+    enSummaryLength: summary?.length || 0,
+    enContentLength: contentHtml?.length || 0,
     badFields,
-    enContentPreview: String(content.en || "").slice(0, 140),
+    enContentPreview: String(contentHtml || "").slice(0, 140),
   };
 });
 
 console.log(JSON.stringify(report, null, 2));
-await prisma.$disconnect();

@@ -1,6 +1,6 @@
 .footer {
   display: flex;
-  background-color: rgba(0, 0, 0, 0.8);
+  background-color: var(--color-section-dark);
   color: white;
   text-align: center;
   justify-content: center;

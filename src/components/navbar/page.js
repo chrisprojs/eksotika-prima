@@ -4,6 +4,7 @@ import "./page.css";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
+import { ShoppingCart } from "lucide-react";
 import {
   getLocaleFromPathname,
   getLocalizedPath,
@@ -12,6 +13,7 @@ import {
   locales,
 } from "@/lib/i18n";
 import { useCurrency } from "@/components/currencyProvider/CurrencyProvider";
+import { CART_UPDATED_EVENT, readCart } from "@/lib/cart";
 
 const localeOptions = {
   id: { flag: "/asset/flags/id.svg", label: "ID", alt: "Bendera Indonesia" },
@@ -21,6 +23,7 @@ const localeOptions = {
 function Navbar() {
   const [isClicked, setClicked] = useState(false);
   const [openDropdown, setOpenDropdown] = useState(null);
+  const [cartCount, setCartCount] = useState(0);
   const { currency, setCurrency, supportedCurrencies } = useCurrency();
   const router = useRouter();
   const langRef = useRef(null);
@@ -28,11 +31,17 @@ function Navbar() {
   const location = usePathname() || "/";
   const locale = getLocaleFromPathname(location);
   const text = getTranslations(locale).nav;
+  const cartItemText = getTranslations(locale).cart.itemCount;
+  const cartLabel =
+    cartCount > 0
+      ? `${text.cart}, ${cartCount} ${cartItemText}`
+      : text.cart;
   const pathWithoutLocale = getPathWithoutLocale(location);
   const isProductPage =
     pathWithoutLocale === "/product" || pathWithoutLocale.startsWith("/product/");
   const isNewsPage =
     pathWithoutLocale === "/news" || pathWithoutLocale.startsWith("/news/");
+  const isCartPage = pathWithoutLocale === "/cart";
   const closeMenu = () => setClicked(false);
   const localizedPath = (path) => getLocalizedPath(path, locale);
   const toggleDropdown = (name) =>
@@ -54,6 +63,27 @@ function Navbar() {
   useEffect(() => {
     document.documentElement.lang = getTranslations(locale).htmlLang;
   }, [locale]);
+
+  useEffect(() => {
+    const syncCartCount = () => {
+      try {
+        setCartCount(
+          readCart().reduce((total, item) => total + item.quantity, 0)
+        );
+      } catch (error) {
+        console.error("Unable to read the saved cart count:", error);
+        setCartCount(0);
+      }
+    };
+
+    syncCartCount();
+    window.addEventListener(CART_UPDATED_EVENT, syncCartCount);
+    window.addEventListener("storage", syncCartCount);
+    return () => {
+      window.removeEventListener(CART_UPDATED_EVENT, syncCartCount);
+      window.removeEventListener("storage", syncCartCount);
+    };
+  }, []);
 
   useEffect(() => {
     if (!openDropdown) {
@@ -201,6 +231,23 @@ function Navbar() {
           </li>
           <li className="navbar-item">
             <Link
+              href={localizedPath("/cart")}
+              className={`navbar-link ${isCartPage ? "active" : ""}`}
+              onClick={closeMenu}
+              aria-label={cartLabel}
+              title={cartLabel}
+              data-cart-link="true"
+            >
+              <ShoppingCart size={22} strokeWidth={2} aria-hidden="true" />
+              {cartCount > 0 && (
+                <span className="navbar-cart-count" aria-hidden="true">
+                  {cartCount > 99 ? "99+" : cartCount}
+                </span>
+              )}
+            </Link>
+          </li>
+          <li className="navbar-item">
+            <Link
               href={localizedPath("/contact")}
               className={`navbar-link ${pathWithoutLocale === "/contact" ? "active" : ""}`}
               onClick={closeMenu}
@@ -209,6 +256,22 @@ function Navbar() {
             </Link>
           </li>
         </ul>
+
+        <Link
+          href={localizedPath("/cart")}
+          className={`navbar-link navbar-cart-mobile ${isCartPage ? "active" : ""}`}
+          onClick={closeMenu}
+          aria-label={cartLabel}
+          title={cartLabel}
+          data-cart-link="true"
+        >
+          <ShoppingCart size={22} strokeWidth={2} aria-hidden="true" />
+          {cartCount > 0 && (
+            <span className="navbar-cart-count" aria-hidden="true">
+              {cartCount > 99 ? "99+" : cartCount}
+            </span>
+          )}
+        </Link>
 
         <button
           type="button"

@@ -15,11 +15,10 @@ export async function GET(req) {
   const url = new URL(req.url);
   const slug = url.searchParams.get("slug");
   const locale = url.searchParams.get("locale") || "id";
-  const now = new Date();
 
   try {
     if (slug) {
-      const news = await getPublishedNewsBySlug(slug, locale, now);
+      const news = await getPublishedNewsBySlug(slug, locale);
 
       if (!news) {
         return NextResponse.json({ error: "News not found" }, { status: 404 });
@@ -28,7 +27,7 @@ export async function GET(req) {
       return NextResponse.json(news);
     }
 
-    const newsList = await getPublishedNewsList(locale, now);
+    const newsList = await getPublishedNewsList(locale);
     return NextResponse.json(newsList);
   } catch (error) {
     console.error("Error getting news:", error);

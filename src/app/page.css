@@ -45,7 +45,7 @@
 .home-location-text{
   margin: 0px 50px;
   text-align: center;
-  color: #f0e6d9cc;
+  color: var(--color-text-on-dark);
   font-size: 1rem;
   font-weight: var(--var-font-semibold);
   text-shadow: var(--var-text-shadow-heading);
@@ -107,11 +107,12 @@
   content: "";
   position: absolute;
   inset: 0;
-  background-image: url("/asset/about_section_template.jpg");
+  background-image:
+    linear-gradient(rgba(6, 30, 18, 0.78), rgba(6, 30, 18, 0.78)),
+    url("/asset/about_section_template.jpg");
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
-  opacity: 0.6;
   z-index: 0;
 }
 

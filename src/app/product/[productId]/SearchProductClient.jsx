@@ -2,14 +2,26 @@
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
+import Link from "next/link";
+import { ShoppingCartPlus } from "lucide-react";
 import "./page.css";
 import Loading from "@/components/loading/page";
 import DiscountBadge from "@/components/discount/page";
-import { formatCurrency, getTranslations } from "@/lib/i18n";
+import {
+  formatCurrency,
+  getLocalizedPath,
+  getTranslations,
+} from "@/lib/i18n";
 import { cleanProductHtml } from "@/lib/newsHtml";
 import { ContactInformation } from "@/data/ContactInformation";
 import { getProductImageSrc } from "@/lib/productImageSrc";
 import { useCurrency } from "@/components/currencyProvider/CurrencyProvider";
+import {
+  addCartItem,
+  CART_UPDATED_EVENT,
+  readCart,
+  writeCart,
+} from "@/lib/cart";
 
 const WHOLESALE_QUANTITY = "wholesale";
 
@@ -90,8 +102,74 @@ function getVariantPrice(variant, quantity, priceType = "import") {
   return basePrice ?? 0;
 }
 
+function animateProductToCart() {
+  const source = document.querySelector(".searchProduct-image");
+  if (!source || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    return;
+  }
+
+  const target = Array.from(
+    document.querySelectorAll('[data-cart-link="true"]')
+  ).find((element) => {
+    const style = window.getComputedStyle(element);
+    const menu = element.closest(".navbar-menu");
+    const menuHidden = menu && window.getComputedStyle(menu).opacity === "0";
+    return (
+      !menuHidden &&
+      style.display !== "none" &&
+      style.visibility !== "hidden" &&
+      style.opacity !== "0" &&
+      element.getClientRects().length > 0
+    );
+  });
+  if (!target) return;
+
+  const sourceRect = source.getBoundingClientRect();
+  const targetRect = target.getBoundingClientRect();
+  const flyingImage = document.createElement("img");
+  flyingImage.src = source.currentSrc || source.src;
+  flyingImage.alt = "";
+  Object.assign(flyingImage.style, {
+    position: "fixed",
+    left: `${sourceRect.left}px`,
+    top: `${sourceRect.top}px`,
+    width: `${sourceRect.width}px`,
+    height: `${sourceRect.height}px`,
+    objectFit: "contain",
+    margin: "0",
+    zIndex: "2001",
+    pointerEvents: "none",
+  });
+  document.body.appendChild(flyingImage);
+
+  const translateX =
+    targetRect.left + targetRect.width / 2 - (sourceRect.left + sourceRect.width / 2);
+  const translateY =
+    targetRect.top + targetRect.height / 2 - (sourceRect.top + sourceRect.height / 2);
+  const animation = flyingImage.animate(
+    [
+      { transform: "translate(0, 0) scale(1)", opacity: 1 },
+      {
+        transform: `translate(${translateX}px, ${translateY}px) scale(0.12)`,
+        opacity: 0.3,
+      },
+    ],
+    { duration: 650, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" }
+  );
+  animation.onfinish = () => flyingImage.remove();
+  animation.oncancel = () => flyingImage.remove();
+}
+
 function getWhatsAppNumber(phoneNumber = "") {
   return phoneNumber.replace(/\D/g, "");
+}
+
+function formatVariantWeight(weight) {
+  const numericWeight = Number(weight);
+  if (!Number.isFinite(numericWeight) || numericWeight <= 0) return null;
+  return new Intl.NumberFormat("id-ID", {
+    maximumFractionDigits: 3,
+  }).format(numericWeight);
 }
 
 export default function SearchProduct({ product = null, locale = "id" }) {
@@ -99,7 +177,9 @@ export default function SearchProduct({ product = null, locale = "id" }) {
   const router = useRouter();
   const pathname = usePathname();
   const text = getTranslations(locale).productDetail;
-  const { formatImport } = useCurrency();
+  const cartText = getTranslations(locale).cart;
+  const checkoutText = cartText.checkout;
+  const { formatImport, currency, rates } = useCurrency();
   const firstVariant = getFirstVariant(product);
   const [currentProduct] = useState(product);
   const [selectedVariant, setSelectedVariant] = useState(firstVariant);
@@ -111,6 +191,7 @@ export default function SearchProduct({ product = null, locale = "id" }) {
   // Default price type is always "import" regardless of locale; the user can
   // switch between import and local pricing via the toggle below.
   const [priceType, setPriceType] = useState("import");
+  const [cartMessage, setCartMessage] = useState("");
   const [selectedPrice, setSelectedPrice] = useState(() =>
     getVariantPrice(firstVariant, 1)
   );
@@ -267,19 +348,55 @@ export default function SearchProduct({ product = null, locale = "id" }) {
   const selectedPriceText = isWholesale
     ? text.wholesalePriceText
     : formatActivePrice(selectedPrice);
-  const buyMessage =
-    typeof text.buyWhatsAppMessage === "function"
-      ? text.buyWhatsAppMessage(
-          currentProduct.title,
-          selectedVariant.size,
-          selectedQuantityText,
-          selectedPriceText
-        )
-      : `Halo, saya mau beli ${currentProduct.title} - ${selectedVariant.size} (${selectedQuantityText}). Harga: ${selectedPriceText}.`;
+  const hasForeignExchangeRate =
+    priceType === "import" &&
+    currency !== "IDR" &&
+    Number.isFinite(Number(rates?.[currency])) &&
+    Number(rates[currency]) > 0;
+  const selectedPriceMessage =
+    !isWholesale && hasForeignExchangeRate
+      ? `${selectedPriceText} ≈ ${formatCurrency(selectedPrice, "IDR")}`
+      : selectedPriceText;
+  const selectedWeight = formatVariantWeight(selectedVariant.weight);
+  const selectedTotalWeight =
+    isWholesale || selectedWeight === null
+      ? null
+      : formatVariantWeight(
+          Number(selectedVariant.weight) * getValidQuantity(selectedQuantity, selectedVariant)
+        );
+  const buyMessage = [
+    checkoutText.whatsappGreeting,
+    "",
+    `*${checkoutText.whatsappItemsHeading}*`,
+    `*1. ${currentProduct.title}*`,
+    `   ${checkoutText.variantLabel}: ${selectedVariant.size}`,
+    `   ${cartText.quantity}: ${selectedQuantityText}`,
+    `   ${checkoutText.subtotalLabel}: ${selectedPriceMessage}`,
+  ].join("\n");
   const buyWhatsAppUrl = `https://wa.me/${getWhatsAppNumber(
     ContactInformation.whatsappNumber
   )}?text=${encodeURIComponent(buyMessage)}`;
   const detailHtml = cleanProductHtml(currentProduct.detail ?? "");
+
+  const addSelectedToCart = () => {
+    if (isWholesale || priceType === "local") return;
+
+    try {
+      const nextCart = addCartItem(readCart(), {
+        productId: Number(currentProduct.productId),
+        variantSize: selectedVariant.size,
+        quantity: selectedQuantity,
+        priceType,
+      });
+      writeCart(nextCart);
+      animateProductToCart();
+      window.dispatchEvent(new Event(CART_UPDATED_EVENT));
+      setCartMessage(text.cartAdded);
+    } catch (error) {
+      console.error("Unable to save the cart:", error);
+      setCartMessage(text.cartSaveError);
+    }
+  };
 
   return (
     <>
@@ -321,21 +438,40 @@ export default function SearchProduct({ product = null, locale = "id" }) {
             </p>
           )}
 
-          <a
-            href={buyWhatsAppUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="searchProduct-whatsapp"
-          >
-            <Image
-              src="/asset/whatsapp-logo.png"
-              alt="WhatsApp"
-              className="searchProduct-whatsapp-icon"
-              width={100}
-              height={100}
-            />
-            {text.buyWhatsAppButton}
-          </a>
+          <div className="searchProduct-actions">
+            <a
+              href={buyWhatsAppUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="searchProduct-whatsapp"
+            >
+              <Image
+                src="/asset/whatsapp-logo.png"
+                alt="WhatsApp"
+                className="searchProduct-whatsapp-icon"
+                width={100}
+                height={100}
+              />
+              {text.buyWhatsAppButton}
+            </a>
+            {priceType !== "local" && (
+              <button
+                type="button"
+                className="searchProduct-add-to-cart"
+                onClick={addSelectedToCart}
+                disabled={isWholesale}
+              >
+                <ShoppingCartPlus size={18} aria-hidden="true" />
+                {text.addToCart}
+              </button>
+            )}
+          </div>
+          {cartMessage && (
+            <p className="searchProduct-cart-message" role="status" aria-live="polite">
+              {cartMessage}{" "}
+              <Link href={getLocalizedPath("/cart", locale)}>{text.viewCart}</Link>
+            </p>
+          )}
 
           <p className="searchProduct-text">
             <strong>{text.priceTypeLabel}</strong>
@@ -435,6 +571,21 @@ export default function SearchProduct({ product = null, locale = "id" }) {
               </span>
             ))}
           </div>
+
+          {(selectedWeight !== null || selectedTotalWeight !== null) && (
+            <div className="searchProduct-weight-line">
+              {selectedWeight !== null && (
+                <p className="searchProduct-text">
+                  <strong>{text.weightLabel}</strong> {selectedWeight} {text.kilogram}
+                </p>
+              )}
+              {selectedTotalWeight !== null && (
+                <p className="searchProduct-text">
+                  <strong>{text.totalWeightLabel}</strong> {selectedTotalWeight} {text.kilogram}
+                </p>
+              )}
+            </div>
+          )}
 
           <div className="searchProduct-mergeline">
             <p className="searchProduct-text">
