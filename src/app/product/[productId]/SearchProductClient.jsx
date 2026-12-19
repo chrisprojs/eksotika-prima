@@ -94,6 +94,14 @@ function getWhatsAppNumber(phoneNumber = "") {
   return phoneNumber.replace(/\D/g, "");
 }
 
+function formatVariantWeight(weight) {
+  const numericWeight = Number(weight);
+  if (!Number.isFinite(numericWeight) || numericWeight <= 0) return null;
+  return new Intl.NumberFormat("id-ID", {
+    maximumFractionDigits: 3,
+  }).format(numericWeight);
+}
+
 export default function SearchProduct({ product = null, locale = "id" }) {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -267,15 +275,24 @@ export default function SearchProduct({ product = null, locale = "id" }) {
   const selectedPriceText = isWholesale
     ? text.wholesalePriceText
     : formatActivePrice(selectedPrice);
+  const selectedWeight = formatVariantWeight(selectedVariant.weight);
+  const selectedTotalWeight =
+    isWholesale || selectedWeight === null
+      ? null
+      : formatVariantWeight(
+          Number(selectedVariant.weight) * getValidQuantity(selectedQuantity, selectedVariant)
+        );
   const buyMessage =
     typeof text.buyWhatsAppMessage === "function"
       ? text.buyWhatsAppMessage(
           currentProduct.title,
           selectedVariant.size,
           selectedQuantityText,
-          selectedPriceText
+          selectedPriceText,
+          selectedWeight,
+          selectedTotalWeight
         )
-      : `Halo, saya mau beli ${currentProduct.title} - ${selectedVariant.size} (${selectedQuantityText}). Harga: ${selectedPriceText}.`;
+      : `Halo, saya mau beli ${currentProduct.title} - ${selectedVariant.size} (${selectedQuantityText}). Berat: ${selectedTotalWeight ?? selectedWeight ?? "-"} kg. Harga: ${selectedPriceText}.`;
   const buyWhatsAppUrl = `https://wa.me/${getWhatsAppNumber(
     ContactInformation.whatsappNumber
   )}?text=${encodeURIComponent(buyMessage)}`;
@@ -435,6 +452,21 @@ export default function SearchProduct({ product = null, locale = "id" }) {
               </span>
             ))}
           </div>
+
+          {(selectedWeight !== null || selectedTotalWeight !== null) && (
+            <div className="searchProduct-mergeline">
+              {selectedWeight !== null && (
+                <p className="searchProduct-text">
+                  <strong>{text.weightLabel}</strong> {selectedWeight} {text.kilogram}
+                </p>
+              )}
+              {selectedTotalWeight !== null && (
+                <p className="searchProduct-text">
+                  <strong>{text.totalWeightLabel}</strong> {selectedTotalWeight} {text.kilogram}
+                </p>
+              )}
+            </div>
+          )}
 
           <div className="searchProduct-mergeline">
             <p className="searchProduct-text">

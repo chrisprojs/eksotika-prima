@@ -359,6 +359,9 @@ export const dictionary = {
       importPrice: "Harga Impor",
       localPrice: "Harga Lokal",
       quantityLabel: "Ukuran:",
+      weightLabel: "Berat per paket:",
+      totalWeightLabel: "Total berat:",
+      kilogram: "kg",
       customQuantityLabel: "Jumlah custom:",
       customQuantityPlaceholder: "Masukkan jumlah",
       pieceSuffix: "pcs",
@@ -375,8 +378,14 @@ export const dictionary = {
       priceLabel: "Harga",
       internationalShippingSuffix: "Mendukung Pengiriman Internasional",
       buyWhatsAppButton: "Beli via WhatsApp",
-      buyWhatsAppMessage(productTitle, variantSize, quantityText, priceText) {
-        return `Halo, saya mau beli ${productTitle} - ${variantSize} (${quantityText}). Harga: ${priceText}.`;
+      buyWhatsAppMessage(productTitle, variantSize, quantityText, priceText, weightText, totalWeightText) {
+        const weightSummary =
+          weightText && totalWeightText
+            ? ` Berat per paket: ${weightText} kg. Total berat: ${totalWeightText} kg.`
+            : weightText
+              ? ` Berat per paket: ${weightText} kg.`
+              : "";
+        return `Halo, saya mau beli ${productTitle} - ${variantSize} (${quantityText}).${weightSummary} Harga: ${priceText}.`;
       },
       notFoundTitle: "Produk Tidak Ditemukan",
       notFoundDescription: "Produk tidak tersedia atau telah dihapus.",
@@ -752,6 +761,9 @@ export const dictionary = {
       importPrice: "Import Price",
       localPrice: "Local Price",
       quantityLabel: "Quantity:",
+      weightLabel: "Weight per package:",
+      totalWeightLabel: "Total weight:",
+      kilogram: "kg",
       customQuantityLabel: "Custom quantity:",
       customQuantityPlaceholder: "Enter quantity",
       pieceSuffix: "pcs",
@@ -768,8 +780,14 @@ export const dictionary = {
       priceLabel: "Price",
       internationalShippingSuffix: "Support International Shipping",
       buyWhatsAppButton: "Buy via WhatsApp",
-      buyWhatsAppMessage(productTitle, variantSize, quantityText, priceText) {
-        return `Hello, I want to buy ${productTitle} - ${variantSize} (${quantityText}). Price: ${priceText}.`;
+      buyWhatsAppMessage(productTitle, variantSize, quantityText, priceText, weightText, totalWeightText) {
+        const weightSummary =
+          weightText && totalWeightText
+            ? ` Weight per package: ${weightText} kg. Total weight: ${totalWeightText} kg.`
+            : weightText
+              ? ` Weight per package: ${weightText} kg.`
+              : "";
+        return `Hello, I want to buy ${productTitle} - ${variantSize} (${quantityText}).${weightSummary} Price: ${priceText}.`;
       },
       notFoundTitle: "Product Not Found",
       notFoundDescription: "This product is not available or has been removed.",

@@ -22,6 +22,7 @@ model Variant {
   variantId        Int     @id @default(autoincrement())
   size             String
   picture          String
+  weight           Float   @default(0)
   fromPrice        Int
   price            Int
   dozenPrice       Int?
