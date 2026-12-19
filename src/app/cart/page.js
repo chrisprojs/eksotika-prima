@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -48,6 +48,9 @@ export default function CartPage() {
   const [profileError, setProfileError] = useState("");
   const [profileFieldErrors, setProfileFieldErrors] = useState({});
   const [profileMessage, setProfileMessage] = useState("");
+  const [hasAcceptedPrivacyPolicy, setHasAcceptedPrivacyPolicy] = useState(false);
+  const [isPrivacyDialogOpen, setIsPrivacyDialogOpen] = useState(false);
+  const privacyDialogRef = useRef(null);
   const [countryQuery, setCountryQuery] = useState("");
   const [countries, setCountries] = useState([]);
   const [selectedCountry, setSelectedCountry] = useState(null);
@@ -157,6 +160,17 @@ export default function CartPage() {
       cancelled = true;
     };
   }, [checkoutText.profileLoadError]);
+
+  useEffect(() => {
+    const dialog = privacyDialogRef.current;
+    if (!dialog) return;
+
+    if (isPrivacyDialogOpen && !dialog.open) {
+      dialog.showModal();
+    } else if (!isPrivacyDialogOpen && dialog.open) {
+      dialog.close();
+    }
+  }, [isPrivacyDialogOpen]);
 
   useEffect(() => {
     const search = countryQuery.trim();
@@ -346,6 +360,7 @@ export default function CartPage() {
     !loading &&
     !isLoadingProfile &&
     !isLoadingQuote &&
+    hasAcceptedPrivacyPolicy &&
     cart.length > 0 &&
     lines.every((line) => line.product && line.variant && line.amount !== null) &&
     Boolean(
@@ -954,6 +969,36 @@ export default function CartPage() {
                       </span>
                     )}
                   </label>
+                  <div className="cart-privacy-consent">
+                    <input
+                      className="cart-privacy-checkbox"
+                      id="cart-privacy-consent"
+                      type="checkbox"
+                      required
+                      checked={hasAcceptedPrivacyPolicy}
+                      onChange={(event) =>
+                        setHasAcceptedPrivacyPolicy(event.target.checked)
+                      }
+                    />
+                    <span>
+                      <label htmlFor="cart-privacy-consent">
+                        {checkoutText.privacyConsentPrefix}
+                      </label>{" "}
+                      <button
+                        className="cart-privacy-link"
+                        type="button"
+                        onClick={() => setIsPrivacyDialogOpen(true)}
+                      >
+                        {checkoutText.privacyPolicy}
+                      </button>{" "}
+                      <label htmlFor="cart-privacy-consent">
+                        {checkoutText.privacyConsentSuffix}
+                      </label>
+                    </span>
+                    <span className="cart-required-marker" aria-hidden="true">
+                      *
+                    </span>
+                  </div>
                   {profileError && (
                     <p className="cart-message-error" role="alert">
                       {profileError}
@@ -1043,6 +1088,27 @@ export default function CartPage() {
           </section>
         </>
       )}
+      <dialog
+        className="cart-privacy-dialog"
+        aria-labelledby="cart-privacy-dialog-title"
+        onClose={() => setIsPrivacyDialogOpen(false)}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) {
+            setIsPrivacyDialogOpen(false);
+          }
+        }}
+        ref={privacyDialogRef}
+      >
+        <h2 id="cart-privacy-dialog-title">{checkoutText.privacyPolicy}</h2>
+        <p>{checkoutText.privacyPolicyDetails}</p>
+        <button
+          className="cart-primary-button"
+          type="button"
+          onClick={() => setIsPrivacyDialogOpen(false)}
+        >
+          {checkoutText.closePrivacyPolicy}
+        </button>
+      </dialog>
     </main>
   );
 }

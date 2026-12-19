@@ -444,6 +444,12 @@ export const dictionary = {
         invalidPhone: "Masukkan nomor telepon yang valid dengan kode negara, misalnya +1 202 555 0123.",
         loadingProfile: "Memuat detail tersimpan...",
         cookiePrivacyNote: "Detail disimpan dalam cookie terenkripsi selama 3 bulan.",
+        privacyConsentPrefix: "Saya telah membaca dan menyetujui",
+        privacyConsentSuffix: "untuk pemrosesan pesanan saya.",
+        privacyPolicy: "Kebijakan Privasi",
+        privacyPolicyDetails:
+          "Nama, alamat, kode pos, serta email dan nomor telepon opsional Anda digunakan untuk menyiapkan pesanan dan pengiriman. Detail ini disimpan dalam cookie terenkripsi di perangkat Anda selama 3 bulan dan akan disertakan dalam pesan WhatsApp saat Anda melanjutkan checkout.",
+        closePrivacyPolicy: "Tutup",
         selectedCourier: "Biaya Pengiriman",
         checkoutViaWhatsApp: "Checkout via WhatsApp",
         completeCheckoutForWhatsApp:
@@ -926,6 +932,12 @@ export const dictionary = {
         invalidPhone: "Enter a valid phone number with its country code, for example +1 202 555 0123.",
         loadingProfile: "Loading saved details...",
         cookiePrivacyNote: "Details are stored in an encrypted cookie for 3 months.",
+        privacyConsentPrefix: "I have read and agree to the",
+        privacyConsentSuffix: "for processing my order.",
+        privacyPolicy: "Privacy policy",
+        privacyPolicyDetails:
+          "Your name, address, postal code, and optional email and phone number are used to prepare your order and arrange shipping. These details are stored in an encrypted cookie on your device for 3 months and will be included in the WhatsApp message when you continue checkout.",
+        closePrivacyPolicy: "Close",
         selectedCourier: "Shipping Cost",
         checkoutViaWhatsApp: "Checkout via WhatsApp",
         completeCheckoutForWhatsApp:
