@@ -36,13 +36,13 @@ export default function HomePage({ locale = "id" }) {
           <p>{text.blast}</p>
         </div>
       </div>
-      <div className="home-location-box page-brown">
+      <div className="home-location-box page-dark">
         <p className="home-location-text">{text.location}</p>
       </div>
-      <div className="page-container home-about-container page-brown">
+      <div className="page-container home-about-container page-dark">
         <AboutSection locale={locale}/>
       </div>
-      <div className="page-container page-brown">
+      <div className="page-container page-dark">
         <p className="page-heading text-white">{text.productsHeading}</p>
         <CardLoad locale={locale}/>
       </div>

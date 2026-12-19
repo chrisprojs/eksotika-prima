@@ -7,7 +7,7 @@
   top: 0;
   left: 0;
   z-index: 1000;
-  background: linear-gradient(135deg, #4edf00, #b0e57c) !important;
+  background: var(--color-brand-primary);
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
 }
 
@@ -43,7 +43,7 @@
 }
 
 .navbar-logo:hover .navbar-logo-name {
-  color: #8d8d8d;
+  color: #dce8dd;
   transition: all 0.1s ease-out;
 }
 
@@ -78,7 +78,7 @@
 }
 
 .navbar-dropdown-toggle:focus-visible {
-  outline: 2px solid white;
+  outline: 2px solid var(--color-brand-accent);
   outline-offset: 1px;
 }
 
@@ -134,15 +134,15 @@
 }
 
 .navbar-dropdown-item:hover {
-  background-color: rgba(78, 223, 0, 0.15);
+  background-color: rgba(20, 83, 45, 0.1);
 }
 
 .navbar-dropdown-item.active {
-  color: #6d76f7;
+  color: var(--color-brand-primary);
 }
 
 .navbar-dropdown-item:focus-visible {
-  outline: 2px solid #6d76f7;
+  outline: 2px solid var(--color-brand-primary);
   outline-offset: -2px;
 }
 
@@ -169,7 +169,7 @@
 }
 
 .navbar-link.active {
-  color: #6d76f7;
+  color: var(--color-brand-accent);
   font-weight: var(--var-font-bold);
 }
 
@@ -243,9 +243,9 @@
     position: absolute;
     top: 80px;
     left: 0;
-    background-color: rgba(0, 0, 0, 0.85);
+    background-color: var(--color-brand-primary);
     padding: 10px 0;
-    border-top: 1px solid #eaeaea;
+    border-top: 1px solid rgba(255, 255, 255, 0.2);
     overflow: hidden;
     opacity: 0;
     pointer-events: none;
@@ -266,7 +266,7 @@
   }
 
   .navbar-link.active {
-    color: #6d76f7;
+    color: var(--color-brand-accent);
   }
 
   .menu-icon {
