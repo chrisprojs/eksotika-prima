@@ -454,7 +454,7 @@ export default function SearchProduct({ product = null, locale = "id" }) {
           </div>
 
           {(selectedWeight !== null || selectedTotalWeight !== null) && (
-            <div className="searchProduct-mergeline">
+            <div className="searchProduct-weight-line">
               {selectedWeight !== null && (
                 <p className="searchProduct-text">
                   <strong>{text.weightLabel}</strong> {selectedWeight} {text.kilogram}

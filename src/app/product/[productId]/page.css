@@ -110,8 +110,17 @@
 
 .searchProduct-mergeline{
   display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   width: 100%;
-  gap: 5rem;
+  gap: 0;
+}
+
+.searchProduct-weight-line{
+  display: flex;
+  flex-wrap: wrap;
+  width: 100%;
+  gap: 4rem;
 }
 
 .searchProduct-text {
