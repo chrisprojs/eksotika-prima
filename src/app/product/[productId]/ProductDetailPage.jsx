@@ -124,6 +124,20 @@ function getProductOffers(product, pagePath, locale, text) {
   const priceValidUntil = getPriceValidUntil();
 
   return variants.flatMap((variant) => {
+    const variantWeight = Number(variant.weight);
+    const itemOffered = {
+      "@type": "Product",
+      name: `${product.title} - ${variant.size}`,
+      ...(Number.isFinite(variantWeight) && variantWeight > 0
+        ? {
+            weight: {
+              "@type": "QuantitativeValue",
+              value: variantWeight,
+              unitCode: "KGM",
+            },
+          }
+        : {}),
+    };
     const baseOffer = {
       "@type": "Offer",
       url: pageUrl,
@@ -131,6 +145,7 @@ function getProductOffers(product, pagePath, locale, text) {
       priceValidUntil,
       availability: "https://schema.org/InStock",
       itemCondition: "https://schema.org/NewCondition",
+      itemOffered,
     };
     const offers = [];
     const singlePrice = getOfferPrice(variant.importPrice || variant.price);
