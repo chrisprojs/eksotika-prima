@@ -1,39 +1,18 @@
-import { Prisma } from "@prisma/client";
-import prisma from "@/lib/prisma";
+import { Prisma } from "@/generated/news-client";
+import { getProductsByIds } from "@/app/api/products/productService";
+import newsPrisma from "@/lib/newsPrisma";
 import {
   getNewsLocalizedJsonCreateData,
   getNewsLocalizedJsonUpdateData,
+  getNewsSupportedLocales,
   localizeNews,
   localizeNewsList,
 } from "@/lib/dbLocalization";
 import { defaultLocale, normalizeLocale } from "@/lib/i18n";
-import {
-  resolveImportConversion,
-  applyImportCurrencyToProducts,
-} from "@/lib/currency";
 
 const newsInclude = {
-  products: {
-    include: {
-      product: {
-        include: {
-          variants: true,
-        },
-      },
-    },
-  },
+  products: true,
 };
-
-const localizedNewsSelect = {
-  slug: true,
-  title: true,
-  summary: true,
-  contentHtml: true,
-};
-
-function isMissingNewsTable(error) {
-  return String(error?.message || "").includes("no such table: main.News");
-}
 
 function shouldIgnorePublicNewsFilter() {
   return process.env.IGNORE_PUBLIC_NEWS?.trim().toLowerCase() === "true";
@@ -55,17 +34,6 @@ function getWhereSql(conditions = []) {
   return conditions.length
     ? Prisma.sql`WHERE ${Prisma.join(conditions, " AND ")}`
     : Prisma.empty;
-}
-
-function resolveLocaleAndNow(localeOrNow = defaultLocale, maybeNow) {
-  if (localeOrNow instanceof Date) {
-    return { locale: defaultLocale, now: localeOrNow };
-  }
-
-  return {
-    locale: normalizeLocale(localeOrNow),
-    now: maybeNow || new Date(),
-  };
 }
 
 function getNewsWriteData(data, { partial = false, currentRecord = {} } = {}) {
@@ -111,7 +79,7 @@ async function getNewsIds({ now = new Date(), category, productId, limit } = {})
     conditions.push(Prisma.sql`np."productId" = ${Number(productId)}`);
   }
 
-  const rows = await prisma.$queryRaw`
+  const rows = await newsPrisma.$queryRaw`
     SELECT n."newsId"
     FROM "News" n
     ${productJoin}
@@ -129,7 +97,7 @@ async function getNewsByIds(newsIds = []) {
   }
 
   const order = new Map(newsIds.map((newsId, index) => [newsId, index]));
-  const newsList = await prisma.news.findMany({
+  const newsList = await newsPrisma.news.findMany({
     where: {
       newsId: { in: newsIds },
     },
@@ -151,7 +119,7 @@ async function findNewsIdByLocalizedSlug(slug, locale, now) {
     OR (json_valid(n."slug") AND json_extract(n."slug", ${slugJsonPath}) = ${slug})
   )`);
 
-  const rows = await prisma.$queryRaw`
+  const rows = await newsPrisma.$queryRaw`
     SELECT n."newsId"
     FROM "News" n
     ${getWhereSql(conditions)}
@@ -162,193 +130,149 @@ async function findNewsIdByLocalizedSlug(slug, locale, now) {
   return rows[0]?.newsId || null;
 }
 
-async function applyImportCurrencyToNews(news, rate, importCurrency) {
-  if (!news || !Array.isArray(news.products) || news.products.length === 0) {
-    return news;
-  }
-
-  const products = news.products.map((product) => product?.product);
-  const convertedProducts = await applyImportCurrencyToProducts(products, {
-    rate,
-    importCurrency,
-  });
-
-  return {
-    ...news,
-    products: news.products.map((item, index) => ({
-      ...item,
-      product: convertedProducts[index],
-    })),
-  };
-}
-
-async function applyImportCurrencyToNewsList(newsList = [], locale = defaultLocale) {
-  if (!Array.isArray(newsList) || newsList.length === 0) {
-    return newsList;
-  }
-
-  const { importCurrency, rate } = await resolveImportConversion(locale);
-
-  return Promise.all(
-    newsList.map((news) => applyImportCurrencyToNews(news, rate, importCurrency))
+async function hydrateNewsProducts(newsList, locale) {
+  const productIds = [
+    ...new Set(
+      newsList.flatMap((news) =>
+        (Array.isArray(news.products) ? news.products : []).map((item) =>
+          Number(item.productId)
+        )
+      ),
+    ),
+  ];
+  const products = await getProductsByIds(productIds, locale);
+  const productsById = new Map(
+    products.map((product) => [product.productId, product]),
   );
+
+  return newsList.map((news) => ({
+    ...news,
+    products: (Array.isArray(news.products) ? news.products : [])
+      .map((item) => ({
+        ...item,
+        product: productsById.get(Number(item.productId)),
+      }))
+      .filter((item) => item.product),
+  }));
 }
 
 export function getProductLinks(productIds = []) {
   return productIds.map((productId) => ({
-    product: {
-      connect: { productId: Number(productId) },
-    },
+    productId: Number(productId),
   }));
 }
 
-export async function getPublishedNewsList(
-  localeOrNow = defaultLocale,
-  maybeNow
-) {
-  const { locale, now } = resolveLocaleAndNow(localeOrNow, maybeNow);
+export async function getPublishedNewsList(locale = defaultLocale, now = new Date()) {
+  const newsIds = await getNewsIds({ now });
+  const newsList = await getNewsByIds(newsIds);
+  const localizedNews = localizeNewsList(newsList, locale);
 
-  try {
-    const newsIds = await getNewsIds({ now });
-    const newsList = await getNewsByIds(newsIds);
-
-    return applyImportCurrencyToNewsList(
-      localizeNewsList(newsList, locale),
-      locale
-    );
-  } catch (error) {
-    if (!isMissingNewsTable(error)) {
-      console.error("Failed to get news list:", error);
-    }
-    return [];
-  }
+  return hydrateNewsProducts(localizedNews, locale);
 }
 
 export async function getPublishedNewsBySlug(
   slug,
-  localeOrNow = defaultLocale,
-  maybeNow
+  locale = defaultLocale,
+  now = new Date(),
 ) {
-  const { locale, now } = resolveLocaleAndNow(localeOrNow, maybeNow);
-
-  try {
-    const newsId = await findNewsIdByLocalizedSlug(slug, locale, now);
-
-    if (!newsId) {
-      return null;
-    }
-
-    const news = await prisma.news.findUnique({
-      where: { newsId },
-      include: newsInclude,
-    });
-
-    const localizedNews = localizeNews(news, locale);
-    const { importCurrency, rate } = await resolveImportConversion(locale);
-
-    return applyImportCurrencyToNews(localizedNews, rate, importCurrency);
-  } catch (error) {
-    if (!isMissingNewsTable(error)) {
-      console.error("Failed to get news by slug:", error);
-    }
+  const newsId = await findNewsIdByLocalizedSlug(slug, locale, now);
+  if (!newsId) {
     return null;
   }
+
+  const news = await newsPrisma.news.findUnique({
+    where: { newsId },
+    include: newsInclude,
+  });
+  const localizedNews = localizeNews(news, locale);
+  if (!localizedNews) {
+    return null;
+  }
+
+  const [hydratedNews] = await hydrateNewsProducts([localizedNews], locale);
+  return hydratedNews;
 }
 
-export async function getNewsSectionByCategory(
-  localeOrNow = defaultLocale,
-  maybeNow
-) {
-  const { locale, now } = resolveLocaleAndNow(localeOrNow, maybeNow);
+export async function getNewsSectionByCategory(locale = defaultLocale, now = new Date()) {
+  const [educationNewsIds, crazyNewsIds] = await Promise.all([
+    getNewsIds({ now, category: "Education", limit: 3 }),
+    getNewsIds({ now, category: "Crazy News", limit: 3 }),
+  ]);
+  const [educationNews, crazyNews] = await Promise.all([
+    getNewsByIds(educationNewsIds),
+    getNewsByIds(crazyNewsIds),
+  ]);
+  const localizedNews = localizeNewsList([...educationNews, ...crazyNews], locale);
+  const hydratedNews = await hydrateNewsProducts(localizedNews, locale);
+  const educationCount = localizeNewsList(educationNews, locale).length;
 
-  try {
-    const [educationNewsIds, crazyNewsIds] = await Promise.all([
-      getNewsIds({ now, category: "Education", limit: 3 }),
-      getNewsIds({ now, category: "Crazy News", limit: 3 }),
-    ]);
-    const [educationNews, crazyNews] = await Promise.all([
-      getNewsByIds(educationNewsIds),
-      getNewsByIds(crazyNewsIds),
-    ]);
-
-    const [localizedEducationNews, localizedCrazyNews] = await Promise.all([
-      applyImportCurrencyToNewsList(localizeNewsList(educationNews, locale), locale),
-      applyImportCurrencyToNewsList(localizeNewsList(crazyNews, locale), locale),
-    ]);
-
-    return {
-      educationNews: localizedEducationNews,
-      crazyNews: localizedCrazyNews,
-    };
-  } catch (error) {
-    if (!isMissingNewsTable(error)) {
-      console.error("Failed to get news section:", error);
-    }
-    return { educationNews: [], crazyNews: [] };
-  }
+  return {
+    educationNews: hydratedNews.slice(0, educationCount),
+    crazyNews: hydratedNews.slice(educationCount),
+  };
 }
 
 export async function getLatestNewsByProductId(
   productId,
-  localeOrNow = defaultLocale,
-  maybeNow
+  locale = defaultLocale,
+  now = new Date(),
 ) {
-  const { locale, now } = resolveLocaleAndNow(localeOrNow, maybeNow);
+  const newsIds = await getNewsIds({ now, productId, limit: 3 });
+  const localizedNews = localizeNewsList(await getNewsByIds(newsIds), locale);
 
-  try {
-    const newsIds = await getNewsIds({ now, productId, limit: 3 });
-    const newsList = await getNewsByIds(newsIds);
+  return hydrateNewsProducts(localizedNews, locale);
+}
 
-    return applyImportCurrencyToNewsList(
-      localizeNewsList(newsList, locale),
-      locale
-    );
-  } catch (error) {
-    if (!isMissingNewsTable(error)) {
-      console.error("Failed to get product news:", error);
-    }
-    return [];
-  }
+function addLocalizedNewsFields(news) {
+  const supportedLocales = getNewsSupportedLocales(news);
+
+  return {
+    createdAt: news.createdAt,
+    updatedAt: news.updatedAt,
+    supportedLocales,
+    localized: Object.fromEntries(
+      supportedLocales.map((locale) => {
+        const localizedNews = localizeNews(news, locale);
+        return [
+          locale,
+          {
+            slug: localizedNews.slug,
+            title: localizedNews.title,
+            summary: localizedNews.summary,
+            contentHtml: localizedNews.contentHtml,
+          },
+        ];
+      }),
+    ),
+  };
 }
 
 export async function getSitemapNewsList(now = new Date()) {
-  try {
-    const publicCondition = getPublicNewsCondition(now);
-    const rows = await prisma.$queryRaw`
-      SELECT n."slug", n."createdAt", n."updatedAt"
-      FROM "News" n
-      ${getWhereSql(publicCondition ? [publicCondition] : [])}
-      ORDER BY datetime(n."updatedAt") DESC
-    `;
+  const publicCondition = getPublicNewsCondition(now);
+  const rows = await newsPrisma.$queryRaw`
+    SELECT n."slug", n."createdAt", n."updatedAt"
+    FROM "News" n
+    ${getWhereSql(publicCondition ? [publicCondition] : [])}
+    ORDER BY datetime(n."updatedAt") DESC
+  `;
 
-    return rows;
-  } catch (error) {
-    console.error("Failed to build news sitemap:", error);
-    return [];
-  }
+  return rows.map(addLocalizedNewsFields);
 }
 
 export async function getLlmsNewsList(now = new Date()) {
-  try {
-    const publicCondition = getPublicNewsCondition(now);
-    const rows = await prisma.$queryRaw`
-      SELECT n."slug", n."title", n."summary", n."createdAt", n."updatedAt"
-      FROM "News" n
-      ${getWhereSql(publicCondition ? [publicCondition] : [])}
-      ORDER BY datetime(n."updatedAt") DESC
-    `;
+  const publicCondition = getPublicNewsCondition(now);
+  const rows = await newsPrisma.$queryRaw`
+    SELECT n."slug", n."title", n."summary", n."createdAt", n."updatedAt"
+    FROM "News" n
+    ${getWhereSql(publicCondition ? [publicCondition] : [])}
+    ORDER BY datetime(n."updatedAt") DESC
+  `;
 
-    return rows;
-  } catch (error) {
-    if (!isMissingNewsTable(error)) {
-      console.error("Failed to build llms.txt news list:", error);
-    }
-    return [];
-  }
+  return rows.map(addLocalizedNewsFields);
 }
 
 export async function createNews(data) {
-  return prisma.news.create({
+  return newsPrisma.news.create({
     data: {
       ...getNewsWriteData(data),
       products: {
@@ -360,16 +284,21 @@ export async function createNews(data) {
 }
 
 export async function updateNews(newsId, data) {
-  const currentNews = await prisma.news.findUnique({
+  const currentNews = await newsPrisma.news.findUnique({
     where: { newsId },
-    select: localizedNewsSelect,
+    select: {
+      slug: true,
+      title: true,
+      summary: true,
+      contentHtml: true,
+    },
   });
 
   if (!currentNews) {
     return null;
   }
 
-  return prisma.news.update({
+  return newsPrisma.news.update({
     where: { newsId },
     data: {
       ...getNewsWriteData(data, {

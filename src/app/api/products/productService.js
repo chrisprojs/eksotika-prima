@@ -52,6 +52,24 @@ export async function getProductById(productId, locale = defaultLocale) {
   return applyImportCurrency(localizedProduct, locale);
 }
 
+export async function getProductsByIds(productIds = [], locale = defaultLocale) {
+  const parsedProductIds = [...new Set(
+    productIds.map(Number).filter((productId) => Number.isInteger(productId) && productId > 0)
+  )];
+
+  if (parsedProductIds.length === 0) {
+    return [];
+  }
+
+  const products = await prisma.product.findMany({
+    where: { productId: { in: parsedProductIds } },
+    include: productInclude,
+  });
+  const localizedProducts = localizeProducts(products, locale);
+
+  return applyImportCurrencyToProducts(localizedProducts, locale);
+}
+
 export async function updateProduct(productId, data) {
   const parsedProductId = Number(productId);
 

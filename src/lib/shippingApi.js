@@ -1,6 +1,6 @@
 const shippingApiBase = (
-  process.env.NEXT_PUBLIC_SHIPPING_API_URL ||
-  "https://eksotika-prima-backend-three.vercel.app/api/v1"
+  process.env.BACKEND_API_URL ||
+  "https://eksotika-prima-backend-general.vercel.app/api/v1"
 ).replace(/\/$/, "");
 
 export async function searchShippingCountries(query, requestFailed, signal) {

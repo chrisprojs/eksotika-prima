@@ -1,9 +1,7 @@
 import { getLlmsNewsList } from "@/app/api/news/newsService";
 import { getSitemapProducts } from "@/app/api/products/productService";
 import {
-  getNewsSupportedLocales,
   getProductSupportedLocales,
-  localizeNews,
   localizeProduct,
 } from "@/lib/dbLocalization";
 import { htmlToPlainText } from "@/lib/newsHtml";
@@ -156,14 +154,14 @@ function buildProductSection(products) {
 function buildNewsSection(newsList) {
   const entries = newsList
     .map((news) => {
-      const supportedLocales = getNewsSupportedLocales(news);
+      const supportedLocales = news.supportedLocales || [];
       if (supportedLocales.length === 0) {
         return null;
       }
 
       const links = supportedLocales
         .map((locale) => {
-          const localized = localizeNews(news, locale);
+          const localized = news.localized?.[locale];
           const slug = cleanInline(localized?.slug);
           if (!slug) {
             return null;
@@ -181,11 +179,9 @@ function buildNewsSection(newsList) {
 
       // Summarize in English when available, falling back to the default locale.
       const descriptionLocale = pickDescriptionLocale(supportedLocales, (locale) =>
-        toDescription(localizeNews(news, locale)?.summary)
+        toDescription(news.localized?.[locale]?.summary)
       );
-      const summary = toDescription(
-        localizeNews(news, descriptionLocale)?.summary
-      );
+      const summary = toDescription(news.localized?.[descriptionLocale]?.summary);
 
       return summary ? `- ${links}\n  - ${summary}` : `- ${links}`;
     })
@@ -199,14 +195,12 @@ function buildNewsSection(newsList) {
 }
 
 export async function GET() {
-  const buildTime = new Date();
-
   const [products, newsList] = await Promise.all([
     getSitemapProducts().catch((error) => {
       console.error("Failed to build llms.txt products:", error);
       return [];
     }),
-    getLlmsNewsList(buildTime).catch((error) => {
+    getLlmsNewsList().catch((error) => {
       console.error("Failed to build llms.txt news:", error);
       return [];
     }),

@@ -10,6 +10,9 @@ export async function GET(req) {
     return NextResponse.json(newsSections);
   } catch (error) {
     console.error("Error getting news sections:", error);
-    return NextResponse.json({ educationNews: [], crazyNews: [] }, { status: 500 });
+    return NextResponse.json(
+      { error: "Error getting news sections" },
+      { status: 500 },
+    );
   }
 }

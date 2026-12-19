@@ -1,11 +1,7 @@
 import { getSitemapNewsList } from "@/app/api/news/newsService";
 import { getSitemapProducts } from "@/app/api/products/productService";
 import { getLocalizedUrl, locales } from "@/lib/i18n";
-import {
-  getNewsSupportedLocales,
-  getProductSupportedLocales,
-  localizeNews,
-} from "@/lib/dbLocalization";
+import { getProductSupportedLocales } from "@/lib/dbLocalization";
 
 export const revalidate = 300;
 
@@ -56,12 +52,11 @@ function localizedProductSitemapEntries(product) {
 }
 
 function localizedNewsSitemapEntries(news) {
-  const supportedLocales = getNewsSupportedLocales(news);
+  const supportedLocales = news.supportedLocales || [];
   const localizedPaths = Object.fromEntries(
-    supportedLocales.map((locale) => {
-      const localizedNews = localizeNews(news, locale);
-      return [locale, `/news/${localizedNews.slug}`];
-    })
+    supportedLocales
+      .map((locale) => [locale, `/news/${news.localized?.[locale]?.slug || ""}`])
+      .filter(([, path]) => !path.endsWith("/")),
   );
 
   return supportedLocales.map((locale) => ({
@@ -81,7 +76,7 @@ export default async function sitemap() {
       console.error("Failed to build product sitemap:", error);
       return [];
     }),
-    getSitemapNewsList(buildTime),
+    getSitemapNewsList(),
   ]);
 
   const latestNewsDate = newsList[0]?.updatedAt || newsList[0]?.createdAt;

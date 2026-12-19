@@ -1,4 +1,27 @@
-import prisma from "../src/lib/prisma.js";
+import { loadEnvConfig } from "@next/env";
+
+loadEnvConfig(process.cwd());
+const backendURL =
+  process.env.BACKEND_API_URL ||
+  "https://eksotika-prima-backend-general.vercel.app/api/v1";
+const adminKey = process.env.NEWS_ADMIN_KEY || process.env.ADMIN_KEY;
+if (!adminKey) {
+  throw new Error("NEWS_ADMIN_KEY or ADMIN_KEY is required");
+}
+
+async function requestNewsBackend(path, options = {}) {
+  const response = await fetch(
+    `${backendURL.replace(/\/+$/, "")}/news${path}`,
+    options,
+  );
+  const body = await response.json();
+  if (!response.ok) {
+    const error = new Error(body?.error || `News API request failed (${response.status})`);
+    error.status = response.status;
+    throw error;
+  }
+  return body;
+}
 
 const translations = [
   {
@@ -43,46 +66,35 @@ const translations = [
   }
 ];
 
-function parseJson(value) {
-  try {
-    const parsed = JSON.parse(value);
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : { id: value };
-  } catch {
-    return { id: value };
-  }
-}
-
 for (const translation of translations) {
-  const row = await prisma.news.findFirst({
-    where: {
-      OR: [
-        { slug: translation.slug },
-        { slug: { contains: `"id":"${translation.slug}"` } },
-      ],
-    },
-    select: { newsId: true, contentHtml: true },
-  });
-
+  let row;
+  try {
+    row = await requestNewsBackend(
+      `?slug=${encodeURIComponent(translation.slug)}&locale=id`,
+    );
+  } catch (error) {
+    if (error.status !== 404) {
+      throw error;
+    }
+  }
   if (!row) {
     console.warn(`News not found: ${translation.slug}`);
     continue;
   }
 
-  const contentHtml = parseJson(row.contentHtml);
-  contentHtml.en = translation.contentHtml;
-
-  await prisma.news.update({
-    where: { newsId: row.newsId },
-    data: { contentHtml: JSON.stringify(contentHtml) },
+  await requestNewsBackend(`?news_id=${row.newsId}`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      "admin-key": adminKey,
+    },
+    body: JSON.stringify({ contentHtmlEn: translation.contentHtml }),
   });
 }
 
-const rows = await prisma.news.findMany({
-  select: { newsId: true, contentHtml: true },
-  orderBy: { newsId: "asc" },
-});
+const rows = await requestNewsBackend("/llms");
 const report = rows.map((row) => {
-  const html = parseJson(row.contentHtml).en || "";
+  const html = row.localized?.en?.contentHtml || "";
   return {
     newsId: row.newsId,
     englishLength: html.length,
@@ -92,4 +104,3 @@ const report = rows.map((row) => {
 });
 
 console.log(JSON.stringify(report, null, 2));
-await prisma.$disconnect();
