@@ -13,6 +13,10 @@ import {
   writeCart,
 } from "@/lib/cart";
 import {
+  fetchShippingPrices,
+  searchShippingCountries,
+} from "@/lib/shippingApi";
+import {
   formatCurrency,
   getLocaleFromPathname,
   getLocalizedPath,
@@ -24,12 +28,35 @@ export default function CartPage() {
   const pathname = usePathname() || "/";
   const locale = getLocaleFromPathname(pathname);
   const text = getTranslations(locale).cart;
+  const checkoutText = text.checkout;
   const productText = getTranslations(locale).productDetail;
+  const shippingText = getTranslations(locale).shippingCost;
   const { formatImport } = useCurrency();
   const [cart, setCart] = useState([]);
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [checkoutProfile, setCheckoutProfile] = useState({
+    name: "",
+    address: "",
+    postalCode: "",
+    email: "",
+    phone: "",
+  });
+  const [isLoadingProfile, setIsLoadingProfile] = useState(true);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [profileError, setProfileError] = useState("");
+  const [profileFieldErrors, setProfileFieldErrors] = useState({});
+  const [profileMessage, setProfileMessage] = useState("");
+  const [countryQuery, setCountryQuery] = useState("");
+  const [countries, setCountries] = useState([]);
+  const [selectedCountry, setSelectedCountry] = useState(null);
+  const [isSearchingCountries, setIsSearchingCountries] = useState(false);
+  const [countryError, setCountryError] = useState("");
+  const [shippingQuote, setShippingQuote] = useState(null);
+  const [selectedCourier, setSelectedCourier] = useState("");
+  const [isLoadingQuote, setIsLoadingQuote] = useState(false);
+  const [shippingError, setShippingError] = useState("");
 
   const refreshCart = useCallback(() => {
     try {
@@ -95,6 +122,89 @@ export default function CartPage() {
     };
   }, [locale, refreshCart, text.productsError]);
 
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadCheckoutProfile() {
+      try {
+        const response = await fetch("/api/checkout-profile", {
+          cache: "no-store",
+        });
+        if (!response.ok) {
+          throw new Error(
+            `Checkout profile request failed with status ${response.status}`
+          );
+        }
+
+        const payload = await response.json();
+        if (!cancelled && payload.profile) {
+          setCheckoutProfile(payload.profile);
+        }
+      } catch (loadError) {
+        console.error("Unable to load the checkout profile:", loadError);
+        if (!cancelled) {
+          setProfileError(checkoutText.profileLoadError);
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoadingProfile(false);
+        }
+      }
+    }
+
+    loadCheckoutProfile();
+    return () => {
+      cancelled = true;
+    };
+  }, [checkoutText.profileLoadError]);
+
+  useEffect(() => {
+    const search = countryQuery.trim();
+    if (selectedCountry || search.length < 2) {
+      setCountries([]);
+      setIsSearchingCountries(false);
+      setCountryError("");
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    setIsSearchingCountries(true);
+    const timeoutId = window.setTimeout(async () => {
+      setCountryError("");
+
+      try {
+        const foundCountries = await searchShippingCountries(
+          search,
+          checkoutText.shippingRequestFailed,
+          controller.signal
+        );
+        if (!controller.signal.aborted) {
+          setCountries(foundCountries);
+        }
+      } catch (searchError) {
+        if (searchError.name !== "AbortError" && !controller.signal.aborted) {
+          console.error("Unable to search shipping countries:", searchError);
+          setCountryError(checkoutText.countrySearchError);
+          setCountries([]);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsSearchingCountries(false);
+        }
+      }
+    }, 300);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, [
+    checkoutText.countrySearchError,
+    checkoutText.shippingRequestFailed,
+    countryQuery,
+    selectedCountry,
+  ]);
+
   const lines = useMemo(
     () =>
       cart.map((item) => {
@@ -130,6 +240,96 @@ export default function CartPage() {
       ),
     [lines]
   );
+  const totalQuantity = useMemo(
+    () => cart.reduce((total, item) => total + item.quantity, 0),
+    [cart]
+  );
+  const hasUnavailableWeight = useMemo(
+    () =>
+      lines.some(
+        (line) =>
+          !Number.isFinite(Number(line.variant?.weight)) ||
+          Number(line.variant?.weight) <= 0
+      ),
+    [lines]
+  );
+  const totalWeight = useMemo(
+    () =>
+      lines.reduce(
+        (total, line) =>
+          total + (Number(line.variant?.weight) || 0) * line.quantity,
+        0
+      ),
+    [lines]
+  );
+  const shippingWeight = Math.ceil(totalWeight);
+  const selectedCountryId = selectedCountry?.id;
+
+  useEffect(() => {
+    if (!selectedCountryId || hasUnavailableWeight || shippingWeight <= 0) {
+      setShippingQuote(null);
+      setSelectedCourier("");
+      setIsLoadingQuote(false);
+      setShippingError("");
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    async function loadShippingQuote() {
+      setShippingQuote(null);
+      setSelectedCourier("");
+      setIsLoadingQuote(true);
+      setShippingError("");
+
+      try {
+        const quote = await fetchShippingPrices(
+          selectedCountryId,
+          [shippingWeight],
+          checkoutText.shippingRequestFailed,
+          controller.signal
+        );
+        if (!controller.signal.aborted) {
+          setShippingQuote(quote);
+        }
+      } catch (quoteError) {
+        if (quoteError.name !== "AbortError" && !controller.signal.aborted) {
+          console.error("Unable to load shipping quotes:", quoteError);
+          setShippingError(checkoutText.shippingQuoteError);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoadingQuote(false);
+        }
+      }
+    }
+
+    loadShippingQuote();
+    return () => controller.abort();
+  }, [
+    checkoutText.shippingQuoteError,
+    checkoutText.shippingRequestFailed,
+    hasUnavailableWeight,
+    selectedCountryId,
+    shippingWeight,
+  ]);
+
+  const shippingPriceResult = shippingQuote?.prices?.find(
+    (price) => price.weight === shippingWeight
+  );
+  const shippingServices = [
+    { key: "eco", type: "ECO" },
+    { key: "regular", type: "REGULAR" },
+    { key: "express", type: "EXPRESS" },
+  ]
+    .map(({ key, type }) => {
+      const rule = shippingQuote?.rules?.find((item) => item.type === type);
+      const price = shippingPriceResult?.price?.[key];
+      return rule && price ? { key, rule, price } : null;
+    })
+    .filter(Boolean);
+  const selectedShippingService = shippingServices.find(
+    (service) => service.key === selectedCourier
+  );
 
   function saveCart(nextCart) {
     try {
@@ -164,9 +364,108 @@ export default function CartPage() {
       : formatCurrency(amount, "IDR");
   }
 
+  function getCountryName(country) {
+    return locale === "id" ? country.name_id_lang || country.name : country.name;
+  }
+
+  function updateCheckoutProfile(field, value) {
+    setCheckoutProfile((current) => ({ ...current, [field]: value }));
+    setProfileFieldErrors((current) => {
+      if (!current[field]) return current;
+      const nextErrors = { ...current };
+      delete nextErrors[field];
+      return nextErrors;
+    });
+    setProfileError("");
+    setProfileMessage("");
+  }
+
+  function getProfileFieldError(field) {
+    const errorCode = profileFieldErrors[field];
+    if (!errorCode) return "";
+
+    const messages = {
+      required: checkoutText.requiredField,
+      tooLong: checkoutText.tooLongField,
+      invalidField: checkoutText.invalidField,
+      invalidEmail: checkoutText.invalidEmail,
+      invalidPhone: checkoutText.invalidPhone,
+    };
+    return messages[errorCode] || checkoutText.invalidField;
+  }
+
+  function chooseCountry(country) {
+    setSelectedCountry(country);
+    setCountryQuery(getCountryName(country));
+    setCountries([]);
+    setCountryError("");
+    setShippingError("");
+  }
+
+  async function saveCheckoutProfile(event) {
+    event.preventDefault();
+    setIsSavingProfile(true);
+    setProfileError("");
+    setProfileMessage("");
+
+    try {
+      const response = await fetch("/api/checkout-profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(checkoutProfile),
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        if (response.status === 400 && payload.fieldErrors) {
+          setProfileFieldErrors(payload.fieldErrors);
+          setProfileError(checkoutText.profileValidationError);
+          return;
+        }
+        if (response.status === 503) {
+          setProfileError(checkoutText.profileStorageUnavailable);
+          return;
+        }
+
+        console.error(
+          "Checkout profile save was rejected:",
+          response.status,
+          payload.error
+        );
+        setProfileError(checkoutText.profileSaveError);
+        return;
+      }
+
+      if (!payload.profile) {
+        throw new Error("Checkout profile response did not contain a profile.");
+      }
+
+      setCheckoutProfile(payload.profile);
+      setProfileFieldErrors({});
+      setProfileMessage(checkoutText.profileSaved);
+    } catch (saveError) {
+      console.error("Unable to save the checkout profile:", saveError);
+      setProfileError(checkoutText.profileSaveError);
+    } finally {
+      setIsSavingProfile(false);
+    }
+  }
+
+  function formatWeight(weight) {
+    return new Intl.NumberFormat(locale === "id" ? "id-ID" : "en-US", {
+      maximumFractionDigits: 3,
+    }).format(weight);
+  }
+
   return (
     <main className="page-container cart-page">
-      <h1 className="page-heading">{text.heading}</h1>
+      <div className="cart-heading">
+        <h1 className="page-heading">{text.heading}</h1>
+        {!loading && cart.length > 0 && (
+          <span className="cart-item-count">
+            {totalQuantity} {text.itemCount}
+          </span>
+        )}
+      </div>
       {error && <p className="cart-message cart-message-error" role="alert">{error}</p>}
 
       {loading ? (
@@ -181,61 +480,402 @@ export default function CartPage() {
       ) : (
         <>
           <div className="cart-lines">
-            {lines.map((line, index) => (
-              <article
-                className="cart-line"
-                key={`${line.productId}-${line.variantSize}-${line.priceType}-${index}`}
-              >
-                {line.variant ? (
-                  <Image
-                    className="cart-line-image"
-                    src={getProductImageSrc(line.variant.picture)}
-                    alt={`${line.product.title} ${line.variant.size}`}
-                    width={120}
-                    height={120}
-                  />
-                ) : (
-                  <div className="cart-line-image cart-image-placeholder" aria-hidden="true" />
-                )}
-                <div className="cart-line-content">
-                  <h2>{line.product?.title || text.unavailableProduct}</h2>
-                  <p>{line.variant?.size || line.variantSize}</p>
-                  <p>{line.priceType === "import" ? productText.importPrice : productText.localPrice}</p>
-                  {line.amount === null ? (
-                    <p className="cart-message-error">{text.unavailableVariant}</p>
+            {lines.map((line, index) => {
+              const productHref =
+                line.product && line.variant
+                  ? `${getLocalizedPath(`/product/${line.productId}`, locale)}?variant=${encodeURIComponent(line.variantSize)}`
+                  : null;
+              const productDetails = (
+                <>
+                  {line.variant ? (
+                    <Image
+                      className="cart-line-image"
+                      src={getProductImageSrc(line.variant.picture)}
+                      alt={`${line.product.title} ${line.variant.size}`}
+                      width={120}
+                      height={120}
+                    />
                   ) : (
-                    <p className="cart-line-total">
-                      {formatLineAmount(line.amount, line.priceType)}
+                    <div className="cart-line-image cart-image-placeholder" aria-hidden="true" />
+                  )}
+                  <div className="cart-line-content">
+                    <h2>{line.product?.title || text.unavailableProduct}</h2>
+                    <p>{line.variant?.size || line.variantSize}</p>
+                    <p>{line.priceType === "import" ? productText.importPrice : productText.localPrice}</p>
+                    {line.amount === null ? (
+                      <p className="cart-message-error">{text.unavailableVariant}</p>
+                    ) : (
+                      <p className="cart-line-total">
+                        {formatLineAmount(line.amount, line.priceType)}
+                      </p>
+                    )}
+                  </div>
+                </>
+              );
+
+              return (
+                <article
+                  className="cart-line"
+                  key={`${line.productId}-${line.variantSize}-${line.priceType}-${index}`}
+                >
+                  {productHref ? (
+                    <Link className="cart-line-product" href={productHref}>
+                      {productDetails}
+                    </Link>
+                  ) : (
+                    <div className="cart-line-product">{productDetails}</div>
+                  )}
+                  <div className="cart-line-actions">
+                    <label>
+                      {text.quantity}
+                      <input
+                        aria-label={`${text.quantity}: ${line.product?.title || line.variantSize}`}
+                        type="number"
+                        min="1"
+                        step="1"
+                        value={line.quantity}
+                        onChange={(event) => updateQuantity(index, event.target.value)}
+                      />
+                    </label>
+                    <button type="button" className="cart-remove-button" onClick={() => removeItem(index)}>
+                      {text.remove}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+
+          <section className="cart-checkout" aria-label={checkoutText.heading}>
+            <h2>{checkoutText.heading}</h2>
+            <div className="cart-checkout-grid">
+              <div className="cart-shipping-selection">
+                <p className="cart-shipping-weight">
+                  <strong>{checkoutText.totalWeight}:</strong>{" "}
+                  {hasUnavailableWeight
+                    ? checkoutText.weightUnavailable
+                    : `${formatWeight(totalWeight)} ${shippingText.kilogram}`}
+                </p>
+                {!hasUnavailableWeight && (
+                  <p className="cart-checkout-hint">
+                    {checkoutText.roundedWeight} {shippingWeight} {shippingText.kilogram}
+                  </p>
+                )}
+
+                <label htmlFor="cart-shipping-country">
+                  {checkoutText.countryLabel}
+                </label>
+                <div className="cart-country-field">
+                  <input
+                    id="cart-shipping-country"
+                    type="search"
+                    autoComplete="off"
+                    value={countryQuery}
+                    placeholder={checkoutText.countryPlaceholder}
+                    aria-autocomplete="list"
+                    aria-controls="cart-country-options"
+                    aria-expanded={countries.length > 0}
+                    onChange={(event) => {
+                      setCountryQuery(event.target.value);
+                      setSelectedCountry(null);
+                      setCountries([]);
+                      setCountryError("");
+                      setShippingQuote(null);
+                      setSelectedCourier("");
+                      setShippingError("");
+                    }}
+                  />
+                  {countries.length > 0 && (
+                    <ul
+                      id="cart-country-options"
+                      className="cart-country-options"
+                      role="listbox"
+                    >
+                      {countries.map((country) => (
+                        <li key={country.id} role="presentation">
+                          <button
+                            type="button"
+                            role="option"
+                            aria-selected="false"
+                            onClick={() => chooseCountry(country)}
+                          >
+                            {country.flag && (
+                              <img
+                                src={country.flag}
+                                alt=""
+                                width="24"
+                                height="18"
+                              />
+                            )}
+                            <span>{getCountryName(country)}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                <p className="cart-checkout-hint" aria-live="polite">
+                  {isSearchingCountries
+                    ? checkoutText.searchingCountries
+                    : countryError
+                      ? ""
+                      : countryQuery.trim().length < 2
+                        ? checkoutText.countryHint
+                        : !selectedCountry && countries.length === 0
+                          ? checkoutText.noCountriesFound
+                          : ""}
+                </p>
+                {countryError && (
+                  <p className="cart-message-error" role="alert">
+                    {countryError}
+                  </p>
+                )}
+
+                <fieldset className="cart-shipping-services">
+                  <legend>{checkoutText.courierLabel}</legend>
+                  {isLoadingQuote && (
+                    <p role="status">{checkoutText.loadingRates}</p>
+                  )}
+                  {shippingError && (
+                    <p className="cart-message-error" role="alert">
+                      {shippingError}
                     </p>
                   )}
-                  {line.product && line.variant && (
-                    <Link
-                      className="cart-edit-link"
-                      href={`${getLocalizedPath(`/product/${line.productId}`, locale)}?variant=${encodeURIComponent(line.variantSize)}`}
-                    >
-                      {text.editProduct}
-                    </Link>
+                  {!selectedCountry && (
+                    <p className="cart-checkout-hint">
+                      {checkoutText.chooseCountry}
+                    </p>
                   )}
-                </div>
-                <div className="cart-line-actions">
+                  {selectedCountry && hasUnavailableWeight && (
+                    <p className="cart-checkout-hint">
+                      {checkoutText.weightUnavailable}
+                    </p>
+                  )}
+                  {selectedCountry &&
+                    !hasUnavailableWeight &&
+                    !isLoadingQuote &&
+                    shippingQuote &&
+                    shippingServices.length === 0 && (
+                      <p className="cart-checkout-hint">
+                        {checkoutText.noServices}
+                      </p>
+                    )}
+                  {shippingServices.map((service) => (
+                    <label className="cart-shipping-option" key={service.key}>
+                      <input
+                        type="radio"
+                        name="cart-shipping-service"
+                        value={service.key}
+                        checked={selectedCourier === service.key}
+                        onChange={() => setSelectedCourier(service.key)}
+                      />
+                      <span className="cart-shipping-option-info">
+                        <strong>{shippingText.serviceNames[service.key]}</strong>
+                        <small>
+                          {service.rule.estimation_from}–{service.rule.estimation_to}{" "}
+                          {shippingText.days}
+                        </small>
+                        <dl className="cart-shipping-rule-list">
+                          {typeof service.rule.include_duty_tax === "boolean" && (
+                            <div>
+                              <dt>{shippingText.dutiesLabel}</dt>
+                              <dd>
+                                {service.rule.include_duty_tax
+                                  ? shippingText.included
+                                  : shippingText.notIncluded}
+                              </dd>
+                            </div>
+                          )}
+                          {typeof service.rule.free_pickup === "boolean" && (
+                            <div>
+                              <dt>{shippingText.pickupLabel}</dt>
+                              <dd>
+                                {service.rule.free_pickup
+                                  ? shippingText.included
+                                  : shippingText.notIncluded}
+                              </dd>
+                            </div>
+                          )}
+                          {typeof service.rule.can_consumable === "boolean" && (
+                            <div>
+                              <dt>{shippingText.consumablesLabel}</dt>
+                              <dd>
+                                {service.rule.can_consumable
+                                  ? shippingText.allowed
+                                  : shippingText.notAllowed}
+                              </dd>
+                            </div>
+                          )}
+                          {service.rule.last_update && (
+                            <div>
+                              <dt>{shippingText.lastUpdated}</dt>
+                              <dd>{service.rule.last_update}</dd>
+                            </div>
+                          )}
+                        </dl>
+                      </span>
+                      <strong>{formatImport(service.price.price)}</strong>
+                    </label>
+                  ))}
+                </fieldset>
+              </div>
+
+              <div className="cart-contact-details">
+                <h3>{checkoutText.contactHeading}</h3>
+                {isLoadingProfile && (
+                  <p role="status">{checkoutText.loadingProfile}</p>
+                )}
+                <form onSubmit={saveCheckoutProfile}>
                   <label>
-                    {text.quantity}
+                    {checkoutText.name}
                     <input
-                      aria-label={`${text.quantity}: ${line.product?.title || line.variantSize}`}
-                      type="number"
-                      min="1"
-                      step="1"
-                      value={line.quantity}
-                      onChange={(event) => updateQuantity(index, event.target.value)}
+                      type="text"
+                      autoComplete="name"
+                      maxLength="120"
+                      required
+                      aria-invalid={Boolean(profileFieldErrors.name)}
+                      aria-describedby={
+                        profileFieldErrors.name ? "cart-profile-name-error" : undefined
+                      }
+                      value={checkoutProfile.name}
+                      onChange={(event) =>
+                        updateCheckoutProfile("name", event.target.value)
+                      }
                     />
+                    {profileFieldErrors.name && (
+                      <span id="cart-profile-name-error" className="cart-field-error">
+                        {getProfileFieldError("name")}
+                      </span>
+                    )}
                   </label>
-                  <button type="button" className="cart-remove-button" onClick={() => removeItem(index)}>
-                    {text.remove}
+                  <label>
+                    {checkoutText.address}
+                    <textarea
+                      autoComplete="street-address"
+                      maxLength="500"
+                      rows="3"
+                      required
+                      aria-invalid={Boolean(profileFieldErrors.address)}
+                      aria-describedby={
+                        profileFieldErrors.address
+                          ? "cart-profile-address-error"
+                          : undefined
+                      }
+                      value={checkoutProfile.address}
+                      onChange={(event) =>
+                        updateCheckoutProfile("address", event.target.value)
+                      }
+                    />
+                    {profileFieldErrors.address && (
+                      <span
+                        id="cart-profile-address-error"
+                        className="cart-field-error"
+                      >
+                        {getProfileFieldError("address")}
+                      </span>
+                    )}
+                  </label>
+                  <label>
+                    {checkoutText.postalCode}
+                    <input
+                      type="text"
+                      autoComplete="postal-code"
+                      maxLength="32"
+                      required
+                      aria-invalid={Boolean(profileFieldErrors.postalCode)}
+                      aria-describedby={
+                        profileFieldErrors.postalCode
+                          ? "cart-profile-postal-error"
+                          : undefined
+                      }
+                      value={checkoutProfile.postalCode}
+                      onChange={(event) =>
+                        updateCheckoutProfile("postalCode", event.target.value)
+                      }
+                    />
+                    {profileFieldErrors.postalCode && (
+                      <span
+                        id="cart-profile-postal-error"
+                        className="cart-field-error"
+                      >
+                        {getProfileFieldError("postalCode")}
+                      </span>
+                    )}
+                  </label>
+                  <label>
+                    {checkoutText.email}
+                    <input
+                      type="email"
+                      inputMode="email"
+                      autoComplete="email"
+                      maxLength="254"
+                      aria-invalid={Boolean(profileFieldErrors.email)}
+                      aria-describedby={
+                        profileFieldErrors.email ? "cart-profile-email-error" : undefined
+                      }
+                      value={checkoutProfile.email}
+                      onChange={(event) =>
+                        updateCheckoutProfile("email", event.target.value)
+                      }
+                    />
+                    {profileFieldErrors.email && (
+                      <span id="cart-profile-email-error" className="cart-field-error">
+                        {getProfileFieldError("email")}
+                      </span>
+                    )}
+                  </label>
+                  <label>
+                    {checkoutText.phone}
+                    <input
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="tel"
+                      placeholder="+1 202 555 0123"
+                      maxLength="40"
+                      aria-invalid={Boolean(profileFieldErrors.phone)}
+                      aria-describedby={
+                        profileFieldErrors.phone ? "cart-profile-phone-error" : undefined
+                      }
+                      value={checkoutProfile.phone}
+                      onChange={(event) =>
+                        updateCheckoutProfile("phone", event.target.value)
+                      }
+                    />
+                    <small className="cart-phone-hint">
+                      {checkoutText.phoneCodeHint}
+                    </small>
+                    {profileFieldErrors.phone && (
+                      <span id="cart-profile-phone-error" className="cart-field-error">
+                        {getProfileFieldError("phone")}
+                      </span>
+                    )}
+                  </label>
+                  {profileError && (
+                    <p className="cart-message-error" role="alert">
+                      {profileError}
+                    </p>
+                  )}
+                  {profileMessage && (
+                    <p className="cart-profile-success" role="status">
+                      {profileMessage}
+                    </p>
+                  )}
+                  <button
+                    type="submit"
+                    className="cart-primary-button"
+                    disabled={isLoadingProfile || isSavingProfile}
+                  >
+                    {isSavingProfile
+                      ? checkoutText.savingProfile
+                      : checkoutText.saveProfile}
                   </button>
-                </div>
-              </article>
-            ))}
-          </div>
+                </form>
+                <p className="cart-checkout-hint">
+                  {checkoutText.cookiePrivacyNote}
+                </p>
+              </div>
+            </div>
+          </section>
 
           <section className="cart-summary" aria-label={text.summary}>
             <h2>{text.summary}</h2>
@@ -244,6 +884,14 @@ export default function CartPage() {
             )}
             {totals.local > 0 && (
               <p>{productText.localPrice}: <strong>{formatCurrency(totals.local, "IDR")}</strong></p>
+            )}
+            {selectedShippingService && (
+              <p>
+                {checkoutText.selectedCourier}:{" "}
+                <strong>
+                  {formatImport(selectedShippingService.price.price)}
+                </strong>
+              </p>
             )}
             <p className="cart-summary-note">{text.shippingNote}</p>
             <Link className="cart-primary-link" href={getLocalizedPath("/product", locale)}>

@@ -39,6 +39,20 @@ DATABASE_URL="libsql://your-database-name.turso.io"
 TURSO_AUTH_TOKEN="your-turso-token"
 ```
 
+## Cart shipping details
+
+The cart saves recipient details in an AES-256-GCM encrypted, HttpOnly,
+SameSite=Lax cookie that expires after 90 days. Generate a secret with:
+
+```powershell
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
+```
+
+Set the generated value as `CHECKOUT_COOKIE_SECRET` in `.env.local` and in the
+production hosting environment. Keep it server-only; do not use a
+`NEXT_PUBLIC_` variable or commit the secret. The cart uses the shipping API's
+country search and ECO, REGULAR, and EXPRESS rate quotes.
+
 Generate Prisma client:
 
 ```powershell

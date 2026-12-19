@@ -4,12 +4,11 @@ import { useEffect, useState } from "react";
 import { getTranslations } from "@/lib/i18n";
 import { useCurrency } from "@/components/currencyProvider/CurrencyProvider";
 import DiscountBadge from "@/components/discount/page";
+import {
+  fetchShippingPrices,
+  searchShippingCountries,
+} from "@/lib/shippingApi";
 import "./page.css";
-
-const shippingApiBase = (
-  process.env.NEXT_PUBLIC_SHIPPING_API_URL ||
-  "https://eksotika-prima-backend-three.vercel.app/api/v1"
-).replace(/\/$/, "");
 
 const services = [
   { key: "eco", type: "ECO" },
@@ -30,32 +29,6 @@ function getCountryBackgroundUrl(background) {
   } catch {
     return null;
   }
-}
-
-async function fetchShippingPrices(countryId, weights, requestFailed, signal) {
-  const params = new URLSearchParams({
-    country_id: String(countryId),
-    direct: "true",
-  });
-  weights.forEach((requestedWeight) => {
-    params.append("weight", String(requestedWeight));
-  });
-
-  const response = await fetch(
-    `${shippingApiBase}/shipping/price?${params.toString()}`,
-    signal ? { signal } : undefined
-  );
-  const payload = await response.json();
-  if (
-    !response.ok ||
-    payload?.code !== 200 ||
-    !Array.isArray(payload.data?.prices) ||
-    !Array.isArray(payload.data?.rules)
-  ) {
-    throw new Error(payload?.msg || requestFailed);
-  }
-
-  return payload.data;
 }
 
 function mergeShippingQuotes(currentQuote, nextQuote) {
@@ -108,16 +81,12 @@ export default function CheckShippingCostSection({ locale = "id" }) {
     const controller = new AbortController();
     const timeoutId = window.setTimeout(async () => {
       try {
-        const params = new URLSearchParams({ search });
-        const response = await fetch(
-          `${shippingApiBase}/countries/search?${params.toString()}`,
-          { signal: controller.signal }
+        const foundCountries = await searchShippingCountries(
+          search,
+          text.requestFailed,
+          controller.signal
         );
-        const payload = await response.json();
-        if (!response.ok || payload.code !== 200 || !Array.isArray(payload.data)) {
-          throw new Error(payload.msg || text.requestFailed);
-        }
-        setCountries(payload.data);
+        setCountries(foundCountries);
       } catch (error) {
         if (error.name !== "AbortError") {
           setCountryError(error.message || text.requestFailed);
@@ -165,25 +134,16 @@ export default function CheckShippingCostSection({ locale = "id" }) {
       setMoreWeightsError("");
 
       try {
-        const countryParams = new URLSearchParams({ random: "true" });
-        const countryResponse = await fetch(
-          `${shippingApiBase}/countries/search?${countryParams.toString()}`,
-          { signal: controller.signal }
+        const foundCountries = await searchShippingCountries(
+          { random: "true" },
+          text.requestFailed,
+          controller.signal
         );
-        const countryPayload = await countryResponse.json();
         if (controller.signal.aborted) {
           return;
         }
-        if (
-          !countryResponse.ok ||
-          countryPayload?.code !== 200 ||
-          !Array.isArray(countryPayload?.data) ||
-          countryPayload.data.length === 0
-        ) {
-          throw new Error(countryPayload?.msg || text.requestFailed);
-        }
-
-        const randomCountry = countryPayload.data[0];
+        const randomCountry = foundCountries[0];
+        if (!randomCountry) throw new Error(text.requestFailed);
         if (randomCountry?.id == null) {
           throw new Error(text.requestFailed);
         }

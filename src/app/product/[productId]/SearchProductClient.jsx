@@ -102,6 +102,64 @@ function getVariantPrice(variant, quantity, priceType = "import") {
   return basePrice ?? 0;
 }
 
+function animateProductToCart() {
+  const source = document.querySelector(".searchProduct-image");
+  if (!source || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    return;
+  }
+
+  const target = Array.from(
+    document.querySelectorAll('[data-cart-link="true"]')
+  ).find((element) => {
+    const style = window.getComputedStyle(element);
+    const menu = element.closest(".navbar-menu");
+    const menuHidden = menu && window.getComputedStyle(menu).opacity === "0";
+    return (
+      !menuHidden &&
+      style.display !== "none" &&
+      style.visibility !== "hidden" &&
+      style.opacity !== "0" &&
+      element.getClientRects().length > 0
+    );
+  });
+  if (!target) return;
+
+  const sourceRect = source.getBoundingClientRect();
+  const targetRect = target.getBoundingClientRect();
+  const flyingImage = document.createElement("img");
+  flyingImage.src = source.currentSrc || source.src;
+  flyingImage.alt = "";
+  Object.assign(flyingImage.style, {
+    position: "fixed",
+    left: `${sourceRect.left}px`,
+    top: `${sourceRect.top}px`,
+    width: `${sourceRect.width}px`,
+    height: `${sourceRect.height}px`,
+    objectFit: "contain",
+    margin: "0",
+    zIndex: "2001",
+    pointerEvents: "none",
+  });
+  document.body.appendChild(flyingImage);
+
+  const translateX =
+    targetRect.left + targetRect.width / 2 - (sourceRect.left + sourceRect.width / 2);
+  const translateY =
+    targetRect.top + targetRect.height / 2 - (sourceRect.top + sourceRect.height / 2);
+  const animation = flyingImage.animate(
+    [
+      { transform: "translate(0, 0) scale(1)", opacity: 1 },
+      {
+        transform: `translate(${translateX}px, ${translateY}px) scale(0.12)`,
+        opacity: 0.3,
+      },
+    ],
+    { duration: 650, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" }
+  );
+  animation.onfinish = () => flyingImage.remove();
+  animation.oncancel = () => flyingImage.remove();
+}
+
 function getWhatsAppNumber(phoneNumber = "") {
   return phoneNumber.replace(/\D/g, "");
 }
@@ -322,6 +380,7 @@ export default function SearchProduct({ product = null, locale = "id" }) {
         priceType,
       });
       writeCart(nextCart);
+      animateProductToCart();
       window.dispatchEvent(new Event(CART_UPDATED_EVENT));
       setCartMessage(text.cartAdded);
     } catch (error) {
