@@ -4,6 +4,125 @@
   grid-gap: 20px;
 }
 
+.cardLoad-pagination-sentinel {
+  height: 1px;
+}
+
+.cardLoad-loading {
+  margin-top: 20px;
+}
+
+.cardLoad-loading-label {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0;
+  color: #555;
+}
+
+.cardLoad-loading-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid #ddd;
+  border-top-color: var(--color-brand-primary);
+  border-radius: 50%;
+  animation: cardLoad-spin 700ms linear infinite;
+}
+
+.cardLoad-skeleton {
+  overflow: hidden;
+  min-width: 150px;
+  max-width: 300px;
+  min-height: 240px;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  border-radius: 5px;
+  background: #fff;
+  box-shadow: var(--var-bg-shadow);
+}
+
+.cardLoad-skeleton-image {
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+.cardLoad-skeleton-body {
+  display: grid;
+  gap: 14px;
+  padding: 8px;
+}
+
+.cardLoad-skeleton-line,
+.cardLoad-skeleton-image {
+  border-radius: 4px;
+  background: linear-gradient(90deg, #eee 25%, #f7f7f7 38%, #e8e8e8 63%);
+  background-size: 400% 100%;
+  animation: cardLoad-shimmer 1.4s ease infinite;
+}
+
+.cardLoad-skeleton-title {
+  width: 85%;
+  height: 20px;
+}
+
+.cardLoad-skeleton-badge {
+  width: 55%;
+  height: 26px;
+}
+
+.cardLoad-skeleton-price {
+  width: 70%;
+  height: 20px;
+  justify-self: end;
+}
+
+.cardLoad-load-more,
+.cardLoad-load-error {
+  margin-top: 24px;
+  text-align: center;
+}
+
+.cardLoad-load-more button,
+.cardLoad-load-error button {
+  padding: 10px 20px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--color-brand-primary);
+  color: #fff;
+  cursor: pointer;
+}
+
+.cardLoad-load-more button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.cardLoad-load-error p {
+  margin: 0 0 10px;
+  color: #b42318;
+}
+
+@keyframes cardLoad-shimmer {
+  to {
+    background-position: -400% 0;
+  }
+}
+
+@keyframes cardLoad-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cardLoad-skeleton-image,
+  .cardLoad-skeleton-line,
+  .cardLoad-loading-spinner {
+    animation: none;
+  }
+}
+
 @media (max-width:768px) {
   .cardLoad-grid{
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));

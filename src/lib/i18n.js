@@ -354,6 +354,10 @@ export const dictionary = {
     productList: {
       heading: "Cari Minyak Gosok Termurah Se-Indonesia",
       searchPlaceholder: "Cari Produk...",
+      loadingMore: "Memuat produk...",
+      loadMore: "Muat lebih banyak",
+      loadError: "Produk tidak dapat dimuat. Silakan coba lagi.",
+      retry: "Coba lagi",
     },
     productDetail: {
       priceTypeLabel: "Jenis Harga:",
@@ -836,6 +840,10 @@ export const dictionary = {
     productList: {
       heading: "Find Affordable Massage Oil Products",
       searchPlaceholder: "Search products...",
+      loadingMore: "Loading products...",
+      loadMore: "Load more products",
+      loadError: "Products could not be loaded. Please try again.",
+      retry: "Try again",
     },
     productDetail: {
       priceTypeLabel: "Price Type:",
