@@ -58,7 +58,7 @@ TURSO_AUTH_TOKEN="your-turso-token"
 NEWS_DATABASE_URL="libsql://your-separate-news-database.turso.io"
 NEWS_TURSO_AUTH_TOKEN="your-news-database-token"
 # Optional override for the shipping API only (news does not use this API)
-BACKEND_API_URL="https://eksotika-prima-backend-general.vercel.app/api/v1"
+BACKEND_API_URL="https://eksotika-prima-backend-general.vercel.app"
 ```
 
 If both databases use the same Turso token, `NEWS_TURSO_AUTH_TOKEN` can be
