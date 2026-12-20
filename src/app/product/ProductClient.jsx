@@ -14,7 +14,7 @@ export default function ProductClient({ locale = "id" }) {
     <>
       <div className="page-container">
         <h1 className="product-header">{text.heading}</h1>
-        <CardLoad searchable locale={locale} />
+        <CardLoad searchable locale={locale} loadMoreMode="scroll" />
       </div>
       <div className="page-container">
         <ImportShippingSection locale={locale} />

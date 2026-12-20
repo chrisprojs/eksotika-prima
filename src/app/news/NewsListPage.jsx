@@ -1,11 +1,11 @@
-import NewsCard from "@/components/newsCard/page";
 import { getPublishedNewsList } from "@/app/api/news/newsService";
 import ShopSection from "@/components/shopSection/page";
 import { getTranslations } from "@/lib/i18n";
+import NewsList from "@/app/news/NewsList";
 import "@/app/news/page.css";
 
 export default async function NewsListPage({ locale = "id" }) {
-  const newsList = await getPublishedNewsList(locale);
+  const newsList = await getPublishedNewsList(locale, new Date(), { limit: 20 });
   const text = getTranslations(locale).news;
 
   return (
@@ -19,11 +19,15 @@ export default async function NewsListPage({ locale = "id" }) {
         {newsList.length === 0 ? (
           <p className="news-empty">{text.empty}</p>
         ) : (
-          <section className="news-list-grid">
-            {newsList.map((news) => (
-              <NewsCard news={news} key={news.newsId} locale={locale} />
-            ))}
-          </section>
+          <NewsList
+            initialNews={newsList}
+            locale={locale}
+            text={{
+              loading: text.loading,
+              loadError: text.loadError,
+              retry: text.retry,
+            }}
+          />
         )}
       </main>
       <div className="page-container page-grey">

@@ -1,6 +1,6 @@
 const shippingApiBase = (
   process.env.BACKEND_API_URL ||
-  "https://eksotika-prima-backend-general.vercel.app/api/v1"
+  "https://eksotika-prima-backend-general.vercel.app"
 ).replace(/\/$/, "");
 
 export async function searchShippingCountries(query, requestFailed, signal) {
@@ -8,7 +8,7 @@ export async function searchShippingCountries(query, requestFailed, signal) {
     typeof query === "string" ? { search: query } : query
   );
   const response = await fetch(
-    `${shippingApiBase}/countries/search?${params.toString()}`,
+    `${shippingApiBase}/api/v1/countries/search?${params.toString()}`,
     signal ? { signal } : undefined
   );
   const payload = await response.json();
@@ -32,7 +32,7 @@ export async function fetchShippingPrices(
   weights.forEach((weight) => params.append("weight", String(weight)));
 
   const response = await fetch(
-    `${shippingApiBase}/shipping/price?${params.toString()}`,
+    `${shippingApiBase}/api/v1/shipping/price?${params.toString()}`,
     signal ? { signal } : undefined
   );
   const payload = await response.json();

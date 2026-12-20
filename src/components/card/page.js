@@ -26,6 +26,7 @@ function Card({ product, locale = "id" }) {
   // Discount ratio is currency-independent, so compute it on the IDR numbers
   // to avoid rounding drift across converted currencies.
   const discountPercentage = Math.round(((minFromPrice - minPrice) / minFromPrice) * 100);
+  const hasDiscount = discountPercentage > 0;
 
   const priceText =
     minPrice === maxPrice
@@ -48,10 +49,10 @@ function Card({ product, locale = "id" }) {
           {product.title}
         </p>
         <div className="card-price-box">
-          <p className="card-from-price">{fromPriceText}</p>
+          {hasDiscount && <p className="card-from-price">{fromPriceText}</p>}
           <p className="card-price">
             {priceText}
-            <DiscountBadge discountPercentage={discountPercentage} />
+            {hasDiscount && <DiscountBadge discountPercentage={discountPercentage} />}
           </p>
         </div>
         <div className="card-variants">

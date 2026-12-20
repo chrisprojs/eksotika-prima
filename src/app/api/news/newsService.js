@@ -63,13 +63,20 @@ function getSlugJsonPath(locale = defaultLocale) {
   return `$.${normalizeLocale(locale)}`;
 }
 
-async function getNewsIds({ now = new Date(), category, productId, limit } = {}) {
+async function getNewsIds({
+  now = new Date(),
+  category,
+  productId,
+  limit,
+  offset,
+} = {}) {
   const publicCondition = getPublicNewsCondition(now);
   const conditions = publicCondition ? [publicCondition] : [];
   const productJoin = productId
     ? Prisma.sql`INNER JOIN "NewsProduct" np ON np."newsId" = n."newsId"`
     : Prisma.empty;
-  const limitSql = limit ? Prisma.sql`LIMIT ${limit}` : Prisma.empty;
+  const limitSql = limit !== undefined ? Prisma.sql`LIMIT ${limit}` : Prisma.empty;
+  const offsetSql = offset ? Prisma.sql`OFFSET ${offset}` : Prisma.empty;
 
   if (category) {
     conditions.push(Prisma.sql`n."category" = ${category}`);
@@ -84,8 +91,9 @@ async function getNewsIds({ now = new Date(), category, productId, limit } = {})
     FROM "News" n
     ${productJoin}
     ${getWhereSql(conditions)}
-    ORDER BY datetime(n."createdAt") DESC
+    ORDER BY datetime(n."createdAt") DESC, n."newsId" DESC
     ${limitSql}
+    ${offsetSql}
   `;
 
   return rows.map((row) => row.newsId);
@@ -162,8 +170,12 @@ export function getProductLinks(productIds = []) {
   }));
 }
 
-export async function getPublishedNewsList(locale = defaultLocale, now = new Date()) {
-  const newsIds = await getNewsIds({ now });
+export async function getPublishedNewsList(
+  locale = defaultLocale,
+  now = new Date(),
+  { limit, offset } = {},
+) {
+  const newsIds = await getNewsIds({ now, limit, offset });
   const newsList = await getNewsByIds(newsIds);
   const localizedNews = localizeNewsList(newsList, locale);
 

@@ -336,6 +336,7 @@ export default function SearchProduct({ product = null, locale = "id" }) {
     !isWholesale && fromPriceTotal > 0
       ? Math.round(((fromPriceTotal - selectedPrice) / fromPriceTotal) * 100)
       : 0;
+  const hasDiscount = discountPercentage > 0;
 
   const tagTitle = getTagTitleText(currentProduct, selectedVariant, selectedQuantity);
   const selectedQuantityText = isWholesale
@@ -428,13 +429,17 @@ export default function SearchProduct({ product = null, locale = "id" }) {
           ) : (
             <p className="searchProduct-price">
               {formatActivePrice(selectedPrice)}{" "}
-              <DiscountBadge
-                discountPercentage={discountPercentage}
-                isLarge={true}
-              />{" "}
-              <span className="searchProduct-fromPrice">
-                {formatActivePrice(fromPriceTotal)}
-              </span>
+              {hasDiscount && (
+                <>
+                  <DiscountBadge
+                    discountPercentage={discountPercentage}
+                    isLarge={true}
+                  />{" "}
+                  <span className="searchProduct-fromPrice">
+                    {formatActivePrice(fromPriceTotal)}
+                  </span>
+                </>
+              )}
             </p>
           )}
 

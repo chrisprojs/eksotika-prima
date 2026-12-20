@@ -354,6 +354,10 @@ export const dictionary = {
     productList: {
       heading: "Cari Minyak Gosok Termurah Se-Indonesia",
       searchPlaceholder: "Cari Produk...",
+      loadingMore: "Memuat produk...",
+      loadMore: "Muat lebih banyak",
+      loadError: "Produk tidak dapat dimuat. Silakan coba lagi.",
+      retry: "Coba lagi",
     },
     productDetail: {
       priceTypeLabel: "Jenis Harga:",
@@ -472,6 +476,9 @@ export const dictionary = {
       listDescription:
         "Info terbaru, tips, dan cerita produk dari Eksotika Prima.",
       empty: "Belum ada berita.",
+      loading: "Memuat berita...",
+      loadError: "Berita tidak dapat dimuat. Silakan coba lagi.",
+      retry: "Coba lagi",
       latestHeading: "Berita Terbaru",
       sectionText:
         "Baca info edukasi dan berita gokil terbaru dari Eksotika Prima.",
@@ -833,6 +840,10 @@ export const dictionary = {
     productList: {
       heading: "Find Affordable Massage Oil Products",
       searchPlaceholder: "Search products...",
+      loadingMore: "Loading products...",
+      loadMore: "Load more products",
+      loadError: "Products could not be loaded. Please try again.",
+      retry: "Try again",
     },
     productDetail: {
       priceTypeLabel: "Price Type:",
@@ -951,6 +962,9 @@ export const dictionary = {
       listDescription:
         "Latest information, tips, and product stories from Eksotika Prima.",
       empty: "No news yet.",
+      loading: "Loading news...",
+      loadError: "News could not be loaded. Please try again.",
+      retry: "Try again",
       latestHeading: "Latest News",
       sectionText:
         "Read the latest education and crazy news from Eksotika Prima.",

@@ -120,7 +120,8 @@
   display: flex;
   flex-wrap: wrap;
   width: 100%;
-  gap: 4rem;
+  column-gap: 4rem;
+  row-gap: 0;
 }
 
 .searchProduct-text {

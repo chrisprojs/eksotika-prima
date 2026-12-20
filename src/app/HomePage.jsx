@@ -44,7 +44,7 @@ export default function HomePage({ locale = "id" }) {
       </div>
       <div className="page-container page-dark">
         <p className="page-heading text-white">{text.productsHeading}</p>
-        <CardLoad locale={locale}/>
+        <CardLoad locale={locale} loadMoreMode="button" />
       </div>
       <div className="page-container">
         <ImportShippingSection locale={locale} />
