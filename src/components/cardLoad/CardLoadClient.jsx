@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import Card from "../card/page";
 import { getMoreProducts } from "./actions";
 import { PRODUCT_PAGE_SIZE } from "./constants";
@@ -138,8 +139,14 @@ function CardLoadClient({
       ) : null}
       {hasMore && loadMoreMode === "button" ? (
         <div className="cardLoad-load-more">
-          <button type="button" onClick={loadMore} disabled={isLoading}>
+          <button
+            type="button"
+            onClick={loadMore}
+            disabled={isLoading}
+            aria-busy={isLoading}
+          >
             {text.loadMore}
+            <ChevronDown size={18} strokeWidth={2.25} aria-hidden="true" />
           </button>
         </div>
       ) : null}
