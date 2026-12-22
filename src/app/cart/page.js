@@ -7,12 +7,15 @@ import { usePathname } from "next/navigation";
 import { useCurrency } from "@/components/currencyProvider/CurrencyProvider";
 import { ContactInformation } from "@/data/ContactInformation";
 import { getProductImageSrc } from "@/lib/productImageSrc";
+import { applyImportCurrencyToProducts } from "@/lib/currency";
+import { getPublicProductsByIds } from "@/lib/publicProductApi";
 import {
   CART_UPDATED_EVENT,
   getCartItemAmount,
   readCart,
   writeCart,
 } from "@/lib/cart";
+import { getCheckoutProfile, saveCheckoutProfile as saveCheckoutProfileAction } from "./actions";
 import {
   fetchShippingPrices,
   searchShippingCountries,
@@ -85,18 +88,17 @@ export default function CartPage() {
       }
 
       try {
-        const response = await fetch(`/api/products?locale=${locale}`);
-        if (!response.ok) {
-          throw new Error(`Product request failed with status ${response.status}`);
-        }
-
-        const productList = await response.json();
-        if (!Array.isArray(productList)) {
-          throw new Error("Product response was not a list.");
-        }
+        const productList = await getPublicProductsByIds(
+          savedCart.map((entry) => entry.productId),
+          locale,
+        );
+        const productsWithCurrency = await applyImportCurrencyToProducts(
+          productList,
+          locale,
+        );
 
         if (!cancelled) {
-          setProducts(productList);
+          setProducts(productsWithCurrency);
         }
       } catch (loadError) {
         console.error("Unable to load products for the cart:", loadError);
@@ -130,16 +132,7 @@ export default function CartPage() {
 
     async function loadCheckoutProfile() {
       try {
-        const response = await fetch("/api/checkout-profile", {
-          cache: "no-store",
-        });
-        if (!response.ok) {
-          throw new Error(
-            `Checkout profile request failed with status ${response.status}`
-          );
-        }
-
-        const payload = await response.json();
+        const payload = await getCheckoutProfile();
         if (!cancelled && payload.profile) {
           setCheckoutProfile(payload.profile);
         }
@@ -456,26 +449,21 @@ export default function CartPage() {
     setProfileMessage("");
 
     try {
-      const response = await fetch("/api/checkout-profile", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(checkoutProfile),
-      });
-      const payload = await response.json();
-      if (!response.ok) {
-        if (response.status === 400 && payload.fieldErrors) {
+      const payload = await saveCheckoutProfileAction(checkoutProfile);
+      if (payload.status) {
+        if (payload.status === 400 && payload.fieldErrors) {
           setProfileFieldErrors(payload.fieldErrors);
           setProfileError(checkoutText.profileValidationError);
           return;
         }
-        if (response.status === 503) {
+        if (payload.status === 503) {
           setProfileError(checkoutText.profileStorageUnavailable);
           return;
         }
 
         console.error(
           "Checkout profile save was rejected:",
-          response.status,
+          payload.status,
           payload.error
         );
         setProfileError(checkoutText.profileSaveError);

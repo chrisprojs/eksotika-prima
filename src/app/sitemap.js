@@ -1,9 +1,8 @@
-import { getSitemapNewsList } from "@/app/api/news/newsService";
-import { getSitemapProducts } from "@/app/api/products/productService";
+import { getSitemapNewsList } from "@/lib/newsService";
+import { getSitemapProducts } from "@/lib/productService";
 import { getLocalizedUrl, locales } from "@/lib/i18n";
 import { getProductSupportedLocales } from "@/lib/dbLocalization";
-
-export const revalidate = 300;
+import { connection } from "next/server";
 
 const localeLanguageMap = {
   id: "id-ID",
@@ -69,13 +68,10 @@ function localizedNewsSitemapEntries(news) {
 }
 
 export default async function sitemap() {
+  await connection();
   const buildTime = new Date();
-
   const [products, newsList] = await Promise.all([
-    getSitemapProducts().catch((error) => {
-      console.error("Failed to build product sitemap:", error);
-      return [];
-    }),
+    getSitemapProducts(),
     getSitemapNewsList(),
   ]);
 

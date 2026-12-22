@@ -1,8 +1,7 @@
 ﻿import NewsListPage from "@/app/news/NewsListPage";
+import { connection } from "next/server";
 import { getMetadataAlternates, getTranslations } from "@/lib/i18n";
 import { siteUrl } from "@/lib/site";
-
-export const revalidate = 300;
 
 const meta = getTranslations("id").meta.news;
 
@@ -14,5 +13,6 @@ export const metadata = {
 };
 
 export default async function NewsPage() {
+  await connection();
   return <NewsListPage locale="id" />;
 }

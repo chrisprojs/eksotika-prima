@@ -1,5 +1,5 @@
 import React from "react";
-import { getProductsPage } from "@/app/api/products/productService";
+import { getProductsPage } from "@/lib/productService";
 import CardLoadClient from "./CardLoadClient";
 import { PRODUCT_PAGE_SIZE } from "./constants";
 import "./page.css";

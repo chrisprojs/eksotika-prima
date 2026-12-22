@@ -1,6 +1,6 @@
 "use server";
 
-import { getProductsPage } from "@/app/api/products/productService";
+import { getProductsPage } from "@/lib/productService";
 import { locales, normalizeLocale } from "@/lib/i18n";
 import { PRODUCT_PAGE_SIZE } from "./constants";
 

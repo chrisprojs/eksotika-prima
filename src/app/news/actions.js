@@ -1,6 +1,6 @@
 "use server";
 
-import { getPublishedNewsList } from "@/app/api/news/newsService";
+import { getPublishedNewsList } from "@/lib/newsService";
 import { locales, normalizeLocale } from "@/lib/i18n";
 
 const PAGE_SIZE = 20;

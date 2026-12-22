@@ -1,5 +1,5 @@
-import { getLlmsNewsList } from "@/app/api/news/newsService";
-import { getSitemapProducts } from "@/app/api/products/productService";
+import { getLlmsNewsList } from "@/lib/newsService";
+import { getSitemapProducts } from "@/lib/productService";
 import {
   getProductSupportedLocales,
   localizeProduct,
@@ -12,8 +12,7 @@ import {
   locales,
 } from "@/lib/i18n";
 import { siteUrl } from "@/lib/site";
-
-export const revalidate = 300;
+import { connection } from "next/server";
 
 // Order of preference for the description/summary text: English first, then the
 // default locale, so AI readers always get the English copy when it exists.
@@ -195,15 +194,10 @@ function buildNewsSection(newsList) {
 }
 
 export async function GET() {
+  await connection();
   const [products, newsList] = await Promise.all([
-    getSitemapProducts().catch((error) => {
-      console.error("Failed to build llms.txt products:", error);
-      return [];
-    }),
-    getLlmsNewsList().catch((error) => {
-      console.error("Failed to build llms.txt news:", error);
-      return [];
-    }),
+    getSitemapProducts(true),
+    getLlmsNewsList(),
   ]);
 
   const sections = [

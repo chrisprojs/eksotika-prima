@@ -9,7 +9,7 @@ export function getProductImageSrc(picture) {
     return image;
   }
 
-  return `/api/images/product/${image}`;
+  return `/asset/product/${image}`;
 }
 
 export function getAbsoluteProductImageSrc(picture, siteUrl) {
