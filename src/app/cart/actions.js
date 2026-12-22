@@ -1,9 +1,13 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+"use server";
+
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  randomBytes,
+} from "node:crypto";
 import { parsePhoneNumberFromString } from "libphonenumber-js/max";
 import { cookies } from "next/headers";
-import { NextResponse } from "next/server";
-
-export const runtime = "nodejs";
 
 const COOKIE_NAME = "ep_checkout_profile";
 const COOKIE_MAX_AGE = 90 * 24 * 60 * 60;
@@ -11,9 +15,7 @@ const COOKIE_MAX_AGE = 90 * 24 * 60 * 60;
 function getEncryptionKey() {
   const secret = process.env.CHECKOUT_COOKIE_SECRET;
   if (!secret || Buffer.byteLength(secret, "utf8") < 32) {
-    const error = new Error(
-      "CHECKOUT_COOKIE_SECRET must contain at least 32 bytes."
-    );
+    const error = new Error("Checkout profile storage is not configured.");
     error.code = "MISSING_CHECKOUT_COOKIE_SECRET";
     throw error;
   }
@@ -37,10 +39,7 @@ function validateProfile(input, { validatePhone = true } = {}) {
   ];
 
   for (const [field, maxLength, required] of fields) {
-    if (
-      input[field] !== undefined &&
-      typeof input[field] !== "string"
-    ) {
+    if (input[field] !== undefined && typeof input[field] !== "string") {
       errors[field] = "invalidField";
       profile[field] = "";
       continue;
@@ -76,9 +75,7 @@ function validateProfile(input, { validatePhone = true } = {}) {
     }
   }
 
-  return Object.keys(errors).length > 0
-    ? { errors }
-    : { profile };
+  return Object.keys(errors).length > 0 ? { errors } : { profile };
 }
 
 function encryptProfile(profile) {
@@ -117,7 +114,7 @@ function decryptProfile(token) {
   const decipher = createDecipheriv(
     "aes-256-gcm",
     getEncryptionKey(),
-    Buffer.from(encodedIv, "base64url")
+    Buffer.from(encodedIv, "base64url"),
   );
   decipher.setAuthTag(Buffer.from(encodedTag, "base64url"));
   const decrypted = Buffer.concat([
@@ -126,10 +123,7 @@ function decryptProfile(token) {
   ]);
   const payload = JSON.parse(decrypted.toString("utf8"));
 
-  if (
-    !Number.isFinite(payload.expiresAt) ||
-    payload.expiresAt <= Date.now()
-  ) {
+  if (!Number.isFinite(payload.expiresAt) || payload.expiresAt <= Date.now()) {
     throw new Error("Saved checkout profile has expired.");
   }
 
@@ -141,66 +135,35 @@ function decryptProfile(token) {
   return validated.profile;
 }
 
-function profileResponse(body, status = 200) {
-  return NextResponse.json(body, {
-    status,
-    headers: { "Cache-Control": "no-store" },
-  });
-}
-
-export async function GET() {
+export async function getCheckoutProfile() {
   const cookieStore = await cookies();
   const token = cookieStore.get(COOKIE_NAME)?.value;
   if (!token) {
-    return profileResponse({ profile: null });
+    return { profile: null };
   }
 
   try {
-    return profileResponse({ profile: decryptProfile(token) });
+    return { profile: decryptProfile(token) };
   } catch (error) {
     if (error.code === "MISSING_CHECKOUT_COOKIE_SECRET") {
       console.error("Checkout profile encryption is not configured:", error);
-      return profileResponse(
-        { error: "Checkout profile storage is not configured." },
-        503
-      );
+      throw new Error("Checkout profile storage is not configured.");
     }
 
     console.error("Unable to decrypt the saved checkout profile:", error);
     cookieStore.delete(COOKIE_NAME);
-    return profileResponse(
-      { error: "The saved checkout profile could not be read." },
-      500
-    );
+    throw new Error("The saved checkout profile could not be read.");
   }
 }
 
-export async function POST(request) {
-  const origin = request.headers.get("origin");
-  let validOrigin = false;
-  try {
-    validOrigin =
-      Boolean(origin) && new URL(origin).origin === new URL(request.url).origin;
-  } catch {
-    validOrigin = false;
-  }
-  if (!validOrigin) {
-    return profileResponse({ error: "Request origin is not allowed." }, 403);
-  }
-
-  let input;
-  try {
-    input = await request.json();
-  } catch {
-    return profileResponse({ error: "Invalid JSON request body." }, 400);
-  }
-
+export async function saveCheckoutProfile(input) {
   const validated = validateProfile(input);
   if (!validated.profile) {
-    return profileResponse(
-      { error: "Invalid checkout profile.", fieldErrors: validated.errors },
-      400
-    );
+    return {
+      status: 400,
+      error: "Invalid checkout profile.",
+      fieldErrors: validated.errors,
+    };
   }
 
   let token;
@@ -208,32 +171,23 @@ export async function POST(request) {
     token = encryptProfile(validated.profile);
   } catch (error) {
     console.error("Unable to encrypt the checkout profile:", error);
-    if (error.code !== "MISSING_CHECKOUT_COOKIE_SECRET") {
-      return profileResponse(
-        { error: "Checkout profile could not be saved." },
-        500
-      );
-    }
-    return profileResponse(
-      { error: "Checkout profile storage is not configured." },
-      503
-    );
+    return {
+      status: error.code === "MISSING_CHECKOUT_COOKIE_SECRET" ? 503 : 500,
+      error: error.message,
+    };
   }
 
   if (Buffer.byteLength(token, "utf8") > 3800) {
-    return profileResponse(
-      { error: "Checkout profile is too large to store." },
-      413
-    );
+    return { status: 413, error: "Checkout profile is too large to store." };
   }
 
-  const response = profileResponse({ profile: validated.profile });
-  response.cookies.set(COOKIE_NAME, token, {
+  const cookieStore = await cookies();
+  cookieStore.set(COOKIE_NAME, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     maxAge: COOKIE_MAX_AGE,
     path: "/",
   });
-  return response;
+  return { profile: validated.profile };
 }

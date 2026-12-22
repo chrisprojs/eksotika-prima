@@ -1,5 +1,5 @@
 import NewsCard from "@/components/newsCard/page";
-import { getLatestNewsByProductId } from "@/app/api/news/newsService";
+import { getLatestNewsByProductId } from "@/lib/newsService";
 import { getTranslations } from "@/lib/i18n";
 import "./page.css";
 

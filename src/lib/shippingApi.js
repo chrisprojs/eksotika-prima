@@ -1,14 +1,11 @@
-const shippingApiBase = (
-  process.env.BACKEND_API_URL ||
-  "https://eksotika-prima-backend-general.vercel.app"
-).replace(/\/$/, "");
+import { publicBackendBaseUrl } from "@/lib/publicBackendApi";
 
 export async function searchShippingCountries(query, requestFailed, signal) {
   const params = new URLSearchParams(
     typeof query === "string" ? { search: query } : query
   );
   const response = await fetch(
-    `${shippingApiBase}/api/v1/countries/search?${params.toString()}`,
+    `${publicBackendBaseUrl}/api/v1/countries/search?${params.toString()}`,
     signal ? { signal } : undefined
   );
   const payload = await response.json();
@@ -32,7 +29,7 @@ export async function fetchShippingPrices(
   weights.forEach((weight) => params.append("weight", String(weight)));
 
   const response = await fetch(
-    `${shippingApiBase}/api/v1/shipping/price?${params.toString()}`,
+    `${publicBackendBaseUrl}/api/v1/shipping/price?${params.toString()}`,
     signal ? { signal } : undefined
   );
   const payload = await response.json();

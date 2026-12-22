@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getProductById } from "@/app/api/products/productService";
+import { getProductById } from "@/lib/productService";
 import SearchProductClient from "@/app/product/[productId]/SearchProductClient";
 import ProductNewsSection from "@/components/productNewsSection/page";
 import ImportShippingSection from "@/components/importShippingSection/page";

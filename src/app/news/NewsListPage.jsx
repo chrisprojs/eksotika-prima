@@ -1,4 +1,4 @@
-import { getPublishedNewsList } from "@/app/api/news/newsService";
+import { getPublishedNewsList } from "@/lib/newsService";
 import ShopSection from "@/components/shopSection/page";
 import { getTranslations } from "@/lib/i18n";
 import NewsList from "@/app/news/NewsList";

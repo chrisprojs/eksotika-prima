@@ -1,11 +1,10 @@
 ﻿import HomePage from "@/app/HomePage";
+import { connection } from "next/server";
 import { getMetadataAlternates, getTranslations } from "@/lib/i18n";
 import { siteUrl } from "@/lib/site";
 
-export const revalidate = 600;
-
 const meta = getTranslations("id").meta.home;
-const imageUrl = `${siteUrl}/api/images/product/Minyak%20Cap%20Tawon%20Super/330%20ml.jpg`;
+const imageUrl = `${siteUrl}/asset/product/Minyak%20Cap%20Tawon%20Super/330%20ml.jpg`;
 
 export const metadata = {
   metadataBase: new URL(siteUrl),
@@ -34,6 +33,7 @@ export const metadata = {
   alternates: getMetadataAlternates("/", "id"),
 };
 
-export default function Home() {
+export default async function Home() {
+  await connection();
   return <HomePage locale="id" />;
 }

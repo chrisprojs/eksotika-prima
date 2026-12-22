@@ -1,6 +1,6 @@
 import Link from "next/link";
 import NewsCard from "@/components/newsCard/page";
-import { getNewsSectionByCategory } from "@/app/api/news/newsService";
+import { getNewsSectionByCategory } from "@/lib/newsService";
 import { getLocalizedPath, getTranslations } from "@/lib/i18n";
 import "./page.css";
 

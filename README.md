@@ -4,66 +4,30 @@ Website: https://christian-antonius-portfolio.netlify.app/
 
 Eksotika Prima is a rub oil supplier from Makassar to Jakarta. This website helps pharmacies and oil sellers see products and product details.
 
-## Database setup
+## Data and API architecture
 
-Product data remains in the website's main Turso libSQL database. News and
-news-to-product links are stored in a separate libSQL database and queried
-directly by Next.js; related products remain in the main database and are
-hydrated using the saved product IDs.
+The Next.js project owns the website UI and server-rendered pages. It does not
+connect to a database or own database migrations. Product, variant, and news
+data are managed by the Go backend in
+`../eksotika-prima-backend`; Next.js server-rendered pages read that data
+directly from the backend's public endpoints. The cart also reads public
+product data directly from the backend.
 
-```txt
-prisma/schema.prisma
-        |
-        v
-prisma/migrations/
-        |
-        v
-DATABASE_URL + TURSO_AUTH_TOKEN
-        |
-        v
-Main Turso libSQL database
-        |
-        v
-Product + Variant tables
+Set `BACKEND_API_URL` to the backend origin (without `/api/v1`) for server-side
+requests and `NEXT_PUBLIC_BACKEND_API_URL` for browser-side public reads. Both
+default to `https://eksotika-prima-backend-general.vercel.app`. Configure
+`ADMIN_API_KEY` only in the Go backend. The Next.js `src/app/api` directory is
+removed; admin clients call the backend's protected `/api/v1/admin/...`
+endpoints directly with `Authorization: Bearer <ADMIN_API_KEY>`. Never put the
+key in website code or expose it with a `NEXT_PUBLIC_` prefix.
 
-prisma/news/schema.prisma
-        |
-        v
-prisma/news/migrations/
-        |
-        v
-NEWS_DATABASE_URL + NEWS_TURSO_AUTH_TOKEN
-        |
-        v
-Separate news libSQL database
-News + NewsProduct (product IDs only)
-```
-
-Main files:
-
-```txt
-prisma/schema.prisma
-prisma/migrations/
-src/lib/prisma.js
-prisma/news/schema.prisma
-prisma/news/migrations/
-src/lib/newsPrisma.js
-```
-
-Environment variables:
-
-```env
-DATABASE_URL="libsql://your-database-name.turso.io"
-TURSO_AUTH_TOKEN="your-turso-token"
-NEWS_DATABASE_URL="libsql://your-separate-news-database.turso.io"
-NEWS_TURSO_AUTH_TOKEN="your-news-database-token"
-# Optional override for the shipping API only (news does not use this API)
-BACKEND_API_URL="https://eksotika-prima-backend-general.vercel.app"
-```
-
-If both databases use the same Turso token, `NEWS_TURSO_AUTH_TOKEN` can be
-omitted. Keep database credentials server-only; do not use the `NEXT_PUBLIC_`
-prefix.
+Public product reads use `GET /api/v1/products?lang=en&description=false`.
+Public news reads use `GET /api/v1/news?lang=en&contentHtml=false`. Both
+language parameters accept `en` or `id` and default to `en`; the optional
+description/content flags default to false so list pages do not transfer long
+text fields. Detail pages request the full text explicitly. Both endpoints
+also support `limit` and `offset`. Public reads do not pass through Next.js API
+routes. Images are served from `public/asset` at `/asset/...`.
 
 ## Cart shipping details
 
@@ -79,188 +43,27 @@ production hosting environment. Keep it server-only; do not use a
 `NEXT_PUBLIC_` variable or commit the secret. The cart uses the shipping API's
 country search and ECO, REGULAR, and EXPRESS rate quotes.
 
-Generate Prisma client:
+Localized values remain stored by the backend as JSON objects with `id` and
+`en` keys. The public API returns the selected language as a plain string and
+hides records without the requested language's required slug/title.
+
+Create a product through the protected backend API:
 
 ```powershell
-npm run prisma:generate
-```
-
-Create a new migration after changing `prisma/schema.prisma`:
-
-```powershell
-npx prisma migrate dev --name your_migration_name --create-only
-```
-
-Apply main database migrations to Turso:
-
-Prisma CLI cannot apply migrations directly to `libsql://` with this setup. Apply the SQL files to Turso using Turso CLI or a libSQL script.
-
-```powershell
-Get-Content -Raw .\prisma\migrations\20251110173201_init\migration.sql | turso db shell YOUR_DB_NAME
-```
-
-For a new news database, apply its migration to that database instead:
-
-```powershell
-Get-Content -Raw .\prisma\news\migrations\20261219140000_init_news\migration.sql | turso db shell YOUR_NEWS_DB_NAME
-```
-
-Apply later news migrations from `prisma/news/migrations/` to the same news
-database, in timestamp order. Turso migrations are applied from SQL because
-Prisma Migrate does not connect directly to `libsql://` with this adapter.
-
-## Database localization
-
-Localized text is saved as JSON inside the same text column.
-Indonesian text uses the `id` key. English text uses the `en` key.
-If English text is missing, that row is not shown on English pages.
-
-```txt
-Browser opens /en/product/1 or /en/news/story
-        |
-        v
-Next.js reads localized news directly from the separate news database
-        |
-        v
-Next.js loads linked Product records from the main database
-        |
-        v
-Product text uses src/lib/dbLocalization.js
-        |
-        v
-Page shows localized news and products. News without an English slug is hidden
-```
-
-JSON column pattern:
-
-```json
-{
-  "id": "Minyak Cap Tawon",
-  "en": "Tawon Oil"
-}
-```
-
-Main fields that can contain localized JSON:
-
-```txt
-Product: title, merk, detail
-News:    slug, title, summary, contentHtml (stored in news-db)
-
-`produsen` stays plain text and is not localized.
-
-Rows without `en` are hidden from English pages and English API responses.
-```
-
-Apply localization migration to Turso:
-
-```powershell
-Get-Content -Raw .\prisma\migrations\20260710000000_add_database_localization\migration.sql | turso db shell YOUR_DB_NAME
-```
-
-Example product English update:
-
-```sql
-UPDATE Product
-SET title = json_set(
-        CASE WHEN json_valid(title) AND json_type(title) = 'object'
-             THEN title
-             ELSE json_object('id', title)
-        END,
-        '$.en',
-        'Bear Brand Balm'
-    ),
-    merk = json_set(
-        CASE WHEN json_valid(merk) AND json_type(merk) = 'object'
-             THEN merk
-             ELSE json_object('id', merk)
-        END,
-        '$.en',
-        'Bear'
-    ),
-    detail = json_set(
-        CASE WHEN json_valid(detail) AND json_type(detail) = 'object'
-             THEN detail
-             ELSE json_object('id', detail)
-        END,
-        '$.en',
-        'Original multipurpose rubbing balm.'
-    )
-WHERE productId = 39;
-```
-
-Example product update by API:
-
-```powershell
-Invoke-RestMethod -Method Put `
-  -Uri "http://localhost:3000/api/admins?product_id=39" `
-  -Headers @{ "admin-key" = "your-admin-key" } `
+Invoke-RestMethod -Method Post `
+  -Uri "http://localhost:8081/api/v1/admin/products" `
+  -Headers @{ Authorization = "Bearer your-admin-key" } `
   -ContentType "application/json" `
   -Body '{
-    "titleEn": "Bear Brand Balm",
-    "merkEn": "Bear",
-    "detailEn": "Original multipurpose rubbing balm."
+    "title": { "id": "Contoh Produk", "en": "Example Product" },
+    "merk": { "id": "Contoh Merek", "en": "Example Brand" },
+    "produsen": "Contoh Produsen",
+    "detail": { "id": "Deskripsi produk.", "en": "Product description." },
+    "variants": [
+      { "size": "100 ml", "weight": 0.1, "fromPrice": 0, "price": 10000 }
+    ]
   }'
 ```
-
-Example news update by API:
-
-```powershell
-Invoke-RestMethod -Method Put `
-  -Uri "http://localhost:3000/api/news?news_id=1" `
-  -Headers @{ "admin-key" = "your-admin-key" } `
-  -ContentType "application/json" `
-  -Body '{
-    "slugEn": "5-rubbing-oils-to-help-relieve-stomach-aches",
-    "titleEn": "5 Rubbing Oils to Help Relieve Stomach Aches"
-  }'
-```
-
-Example news create body with JSON text:
-
-```json
-{
-  "slug": {
-    "id": "contoh-berita",
-    "en": "example-news"
-  },
-  "title": {
-    "id": "Contoh Berita",
-    "en": "Example News"
-  },
-  "summary": {
-    "id": "Ringkasan pendek berita.",
-    "en": "Short news summary."
-  },
-  "contentHtml": {
-    "id": "<p>Isi berita bahasa Indonesia.</p>",
-    "en": "<p>English news content.</p>"
-  },
-  "productIds": [1]
-}
-```
-## Set up the separate news database
-
-Generate both Prisma clients and apply the news database migration:
-
-```powershell
-npm run prisma:generate
-Get-Content -Raw .\prisma\news\migrations\20261219140000_init_news\migration.sql | turso db shell YOUR_NEWS_DB_NAME
-```
-
-For existing news in the main database, set both database URLs and run the
-copy before applying the main database migration that removes its old news
-tables:
-
-```powershell
-npm run news:transfer
-```
-
-The transfer preserves news IDs, localized text, publication dates, and
-related product IDs. It can be rerun to sync records and links. After
-confirming the transfer, apply
-`prisma/migrations/20261219140000_move_news_to_separate_database/migration.sql`
-to the main database to remove its old `News` and `NewsProduct` tables. Do not
-apply that drop migration before the transfer completes.
 
 ## Dynamic news page
 
@@ -270,12 +73,12 @@ Flow:
 Admin sends news HTML + product IDs
         |
         v
-/api/news -> separate news database
+/api/v1/admin/news -> Go backend admin news API
         |
         v
 News + NewsProduct tables (product IDs only)
         |
-        +--> Next.js loads related products from the main database
+        +--> Next.js loads related products from the Go backend product API
         |
         v
 /news/[slug]
@@ -290,41 +93,30 @@ Main files:
 ```txt
 src/app/news/page.js
 src/app/news/[slug]/page.js
-src/app/api/news/route.js
-src/app/api/news/newsService.js
+src/lib/newsService.js
 src/lib/newsHtml.js
 ```
 
-Create news by API:
+Admin integrations should call the backend management API directly, using its
+admin key. For example:
 
 ```powershell
 Invoke-RestMethod -Method Post `
-  -Uri http://localhost:3000/api/news `
-  -Headers @{ "admin-key" = "your-admin-key" } `
+  -Uri http://localhost:8081/api/v1/admin/news `
+  -Headers @{ Authorization = "Bearer your-admin-key" } `
   -ContentType "application/json" `
   -Body '{
-    "slug": "contoh-berita",
-    "title": "Contoh Berita",
-    "summary": "Ringkasan pendek berita.",
-    "contentHtml": "<h2>Judul Bagian</h2><p>Isi berita bisa pakai HTML.</p>",
+    "slug": { "id": "contoh-berita", "en": "example-news" },
+    "title": { "id": "Contoh Berita", "en": "Example News" },
+    "category": "Education",
+    "summary": { "id": "Ringkasan pendek berita.", "en": "Short summary." },
+    "contentHtml": {
+      "id": "<h2>Judul Bagian</h2><p>Isi berita.</p>",
+      "en": "<h2>Section heading</h2><p>News content.</p>"
+    },
+    "isPublished": true,
     "coverImage": null,
     "productIds": [1, 2]
-  }'
-```
-
-Edit news by API:
-
-```powershell
-Invoke-RestMethod -Method Put `
-  -Uri "http://localhost:3000/api/news?news_id=1" `
-  -Headers @{ "admin-key" = "your-admin-key" } `
-  -ContentType "application/json" `
-  -Body '{
-    "slug": "contoh-berita-update",
-    "title": "Contoh Berita Update",
-    "summary": "Ringkasan baru.",
-    "contentHtml": "<p>Isi berita baru.</p>",
-    "productIds": [1]
   }'
 ```
 

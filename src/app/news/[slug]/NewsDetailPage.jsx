@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getPublishedNewsBySlug } from "@/app/api/news/newsService";
+import { getPublishedNewsBySlug } from "@/lib/newsService";
 import { htmlToPlainText, localizeNewsHtml } from "@/lib/newsHtml";
 import { apiUrl, siteUrl } from "@/lib/site";
 import {
@@ -110,7 +110,7 @@ export async function generateNewsDetailMetadata({ params, locale = "id" }) {
 
 export default async function NewsDetailPage({ params, locale = "id" }) {
   const { slug } = await params;
-  const news = await getPublishedNewsBySlug(slug, locale);
+  const news = await getPublishedNewsBySlug(slug, locale, new Date(), true);
   const text = getTranslations(locale).news;
 
   if (!news) {

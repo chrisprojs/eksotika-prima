@@ -3,7 +3,7 @@ import { getMetadataAlternates, getTranslations } from "@/lib/i18n";
 import { siteUrl } from "@/lib/site";
 
 const meta = getTranslations("id").meta.contact;
-const imageUrl = `${siteUrl}/api/images/product/Minyak%20Cap%20Tawon%20Super/330%20ml.jpg`;
+const imageUrl = `${siteUrl}/asset/product/Minyak%20Cap%20Tawon%20Super/330%20ml.jpg`;
 
 export const metadata = {
   metadataBase: new URL(siteUrl),

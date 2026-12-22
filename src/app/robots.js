@@ -20,7 +20,6 @@ export default function robots() {
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/api/admins"],
       },
       ...aiCrawlers.map((userAgent) => ({
         userAgent,
