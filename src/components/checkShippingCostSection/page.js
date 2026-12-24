@@ -1,20 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { BadgePercent, Clock3 } from "lucide-react";
 import { getTranslations } from "@/lib/i18n";
 import { useCurrency } from "@/components/currencyProvider/CurrencyProvider";
 import DiscountBadge from "@/components/discount/page";
+import Image from "next/image";
 import {
   fetchShippingPrices,
+  getShippingCourierLogo,
   searchShippingCountries,
 } from "@/lib/shippingApi";
 import "./page.css";
 
-const services = [
-  { key: "eco", type: "ECO" },
-  { key: "regular", type: "REGULAR" },
-  { key: "express", type: "EXPRESS" },
-];
+const knownCouriers = ["EAP Shipping", "FAST EXPRESS"];
 
 function getCountryBackgroundUrl(background) {
   if (!background) {
@@ -31,22 +30,9 @@ function getCountryBackgroundUrl(background) {
   }
 }
 
-function mergeShippingQuotes(currentQuote, nextQuote) {
-  if (!currentQuote) {
-    return nextQuote;
-  }
-
-  const newPrices = nextQuote.prices.filter(
-    (newPrice) =>
-      !currentQuote.prices.some(
-        (currentPrice) => currentPrice.weight === newPrice.weight
-      )
-  );
-  return {
-    ...currentQuote,
-    rules: nextQuote.rules,
-    prices: [...currentQuote.prices, ...newPrices],
-  };
+function getNumericPrice(price) {
+  const numericPrice = typeof price === "number" ? price : Number(price);
+  return Number.isFinite(numericPrice) ? numericPrice : null;
 }
 
 export default function CheckShippingCostSection({ locale = "id" }) {
@@ -58,13 +44,12 @@ export default function CheckShippingCostSection({ locale = "id" }) {
   const [autoRefreshEnabled, setAutoRefreshEnabled] = useState(true);
   const [weight, setWeight] = useState("1");
   const [quote, setQuote] = useState(null);
+  const [selectedPackages, setSelectedPackages] = useState({});
   const [pendingWeights, setPendingWeights] = useState([]);
   const [isSearching, setIsSearching] = useState(false);
   const [isLoadingQuote, setIsLoadingQuote] = useState(false);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [countryError, setCountryError] = useState("");
   const [quoteError, setQuoteError] = useState("");
-  const [moreWeightsError, setMoreWeightsError] = useState("");
 
   useEffect(() => {
     const search = countryQuery.trim();
@@ -124,14 +109,11 @@ export default function CheckShippingCostSection({ locale = "id" }) {
       isRequestInFlight = true;
       const controller = new AbortController();
       activeController = controller;
-      let hasInitialQuote = false;
 
       setQuote(null);
       setPendingWeights([1, 2, 3]);
       setIsLoadingQuote(true);
-      setIsLoadingMore(false);
       setQuoteError("");
-      setMoreWeightsError("");
 
       try {
         const foundCountries = await searchShippingCountries(
@@ -148,9 +130,9 @@ export default function CheckShippingCostSection({ locale = "id" }) {
           throw new Error(text.requestFailed);
         }
         setSelectedCountry(randomCountry);
-        const firstQuote = await fetchShippingPrices(
+        const quotes = await fetchShippingPrices(
           randomCountry.id,
-          [1],
+          [1, 2, 3],
           text.requestFailed,
           controller.signal
         );
@@ -158,38 +140,17 @@ export default function CheckShippingCostSection({ locale = "id" }) {
           return;
         }
 
-        hasInitialQuote = true;
-        setQuote(firstQuote);
-        setPendingWeights([2, 3]);
-        setIsLoadingQuote(false);
-        setIsLoadingMore(true);
-
-        const additionalQuote = await fetchShippingPrices(
-          randomCountry.id,
-          [2, 3],
-          text.requestFailed,
-          controller.signal
-        );
-        if (!controller.signal.aborted) {
-          setQuote((currentQuote) =>
-            mergeShippingQuotes(currentQuote, additionalQuote)
-          );
-          setPendingWeights([]);
-        }
+        setQuote(quotes);
+        setPendingWeights([]);
       } catch (error) {
         if (!controller.signal.aborted) {
-          if (hasInitialQuote) {
-            setMoreWeightsError(error.message || text.requestFailed);
-          } else {
-            setQuoteError(error.message || text.requestFailed);
-          }
+          setQuoteError(error.message || text.requestFailed);
           setPendingWeights([]);
         }
       } finally {
         isRequestInFlight = false;
         if (!controller.signal.aborted) {
           setIsLoadingQuote(false);
-          setIsLoadingMore(false);
         }
       }
     };
@@ -216,48 +177,26 @@ export default function CheckShippingCostSection({ locale = "id" }) {
     }
     const parsedWeight = Math.ceil(enteredWeight);
 
-    const additionalWeights = [parsedWeight + 1, parsedWeight + 2];
+    const requestedWeights = [parsedWeight, parsedWeight + 1, parsedWeight + 2];
 
     setAutoRefreshEnabled(false);
     setIsLoadingQuote(true);
     setQuote(null);
-    setPendingWeights([parsedWeight, ...additionalWeights]);
-    setMoreWeightsError("");
+    setSelectedPackages({});
+    setPendingWeights(requestedWeights);
     try {
-      const initialQuote = await fetchShippingPrices(
+      const quotes = await fetchShippingPrices(
         selectedCountry.id,
-        [parsedWeight],
+        requestedWeights,
         text.requestFailed
       );
-      setQuote(initialQuote);
-      setPendingWeights(additionalWeights);
-      void loadAdditionalWeights(selectedCountry.id, additionalWeights);
+      setQuote(quotes);
+      setPendingWeights([]);
     } catch (error) {
       setQuoteError(error.message || text.requestFailed);
       setPendingWeights([]);
     } finally {
       setIsLoadingQuote(false);
-    }
-  }
-
-  async function loadAdditionalWeights(countryId, requestedWeights) {
-    setIsLoadingMore(true);
-    setMoreWeightsError("");
-    try {
-      const additionalQuote = await fetchShippingPrices(
-        countryId,
-        requestedWeights,
-        text.requestFailed
-      );
-      setQuote((currentQuote) =>
-        mergeShippingQuotes(currentQuote, additionalQuote)
-      );
-      setPendingWeights([]);
-    } catch (error) {
-      setMoreWeightsError(error.message || text.requestFailed);
-      setPendingWeights([]);
-    } finally {
-      setIsLoadingMore(false);
     }
   }
 
@@ -267,24 +206,29 @@ export default function CheckShippingCostSection({ locale = "id" }) {
     setCountryQuery(country.name);
     setCountries([]);
     setQuote(null);
+    setSelectedPackages({});
     setPendingWeights([]);
     setQuoteError("");
-    setMoreWeightsError("");
   }
 
-  const priceResults = quote?.prices ?? [];
-  const orderedPriceResults = [...priceResults]
-    .sort((first, second) => first.weight - second.weight)
-    .slice(0, 3);
-  const targetWeight = Math.ceil(Number(weight));
-  const targetPriceResult = orderedPriceResults.find(
-    (priceResult) => priceResult.weight === targetWeight
+  const quoteResults = quote ?? [];
+  const quoteWeights = [...new Set(quoteResults.map((item) => item.weight))].sort(
+    (first, second) => first - second
   );
+  const visibleCouriers = [
+    ...new Set(quoteResults.map((item) => item.courier)),
+  ].sort((first, second) => {
+    const firstIndex = knownCouriers.indexOf(first);
+    const secondIndex = knownCouriers.indexOf(second);
+    return (
+      (firstIndex === -1 ? knownCouriers.length : firstIndex) -
+      (secondIndex === -1 ? knownCouriers.length : secondIndex)
+    );
+  });
+  const tableWeights = quoteWeights;
+  const comparisonWeight = Math.ceil(Number(weight));
   const getCountryName = (country) =>
     locale === "id" ? country.name_id_lang || country.name : country.name;
-  const visibleServices = services.filter(({ type }) =>
-    quote?.rules?.some((item) => item.type === type)
-  );
   const countryBackgroundUrl = getCountryBackgroundUrl(
     selectedCountry?.country_background
   );
@@ -293,8 +237,7 @@ export default function CheckShippingCostSection({ locale = "id" }) {
     countryQuery.trim() === "" &&
     Number(weight) === 1 &&
     Boolean(selectedCountry);
-  const isAutoRefreshing =
-    isAutoGeneratedCountry && (isLoadingQuote || isLoadingMore);
+  const isAutoRefreshing = isAutoGeneratedCountry && isLoadingQuote;
 
   return (
     <section className="shipping-cost-section" aria-labelledby="shipping-cost-heading">
@@ -327,9 +270,7 @@ export default function CheckShippingCostSection({ locale = "id" }) {
                 id="shipping-country"
                 type="search"
                 autoComplete="off"
-                disabled={
-                  (isLoadingQuote || isLoadingMore) && !autoRefreshEnabled
-                }
+                disabled={isLoadingQuote && !autoRefreshEnabled}
                 value={countryQuery}
                 placeholder={text.countryPlaceholder}
                 aria-autocomplete="list"
@@ -343,12 +284,11 @@ export default function CheckShippingCostSection({ locale = "id" }) {
                   );
                   setSelectedCountry(null);
                   setQuote(null);
+                  setSelectedPackages({});
                   setPendingWeights([]);
                   setIsLoadingQuote(false);
-                  setIsLoadingMore(false);
                   setCountryError("");
                   setQuoteError("");
-                  setMoreWeightsError("");
                 }}
               />
               {countries.length > 0 && (
@@ -387,9 +327,7 @@ export default function CheckShippingCostSection({ locale = "id" }) {
                 type="number"
                 step="any"
                 required
-                disabled={
-                  (isLoadingQuote || isLoadingMore) && !autoRefreshEnabled
-                }
+                disabled={isLoadingQuote && !autoRefreshEnabled}
                 value={weight}
                 onChange={(event) => {
                   const nextWeight = event.target.value;
@@ -400,8 +338,6 @@ export default function CheckShippingCostSection({ locale = "id" }) {
                   setQuote(null);
                   setPendingWeights([]);
                   setIsLoadingQuote(false);
-                  setIsLoadingMore(false);
-                  setMoreWeightsError("");
                 }}
               />
               <span>{text.kilogram}</span>
@@ -410,13 +346,9 @@ export default function CheckShippingCostSection({ locale = "id" }) {
             <button
               className="shipping-cost-submit"
               type="submit"
-              disabled={isLoadingQuote || isLoadingMore}
+              disabled={isLoadingQuote}
             >
-              {isLoadingQuote
-                ? text.loading
-                : isLoadingMore
-                  ? text.loadingMoreWeight
-                  : text.checkButton}
+              {isLoadingQuote ? text.loading : text.checkButton}
             </button>
             {quoteError && <p className="shipping-cost-error" role="alert">{quoteError}</p>}
           </form>
@@ -452,24 +384,37 @@ export default function CheckShippingCostSection({ locale = "id" }) {
                 <table className="shipping-cost-table" aria-hidden="true">
                   <thead>
                     <tr>
-                      <th scope="col">{text.quoteWeight}</th>
-                      {services.map(({ key }) => (
-                        <th scope="col" key={key}>
-                          <span>{text.serviceNames[key]}</span>
+                      <th scope="col">{text.courierHeader}</th>
+                      {pendingWeights.map((pendingWeight) => (
+                        <th scope="col" key={pendingWeight}>
+                          {pendingWeight} {text.kilogram}
                         </th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
-                    {pendingWeights.map((pendingWeight) => (
-                      <tr key={pendingWeight}>
+                    {knownCouriers.map((courier) => (
+                      <tr key={courier}>
                         <th scope="row">
-                          {pendingWeight} {text.kilogram}
+                          <div className="shipping-cost-courier-cell">
+                            <Image
+                              className="shipping-cost-courier-logo"
+                              src={getShippingCourierLogo(courier)}
+                              alt={courier}
+                              width={132}
+                              height={44}
+                            />
+                            <span
+                              className="shipping-cost-skeleton-line shipping-cost-skeleton-package"
+                            />
+                            <span
+                              className="shipping-cost-skeleton-line shipping-cost-skeleton-estimate"
+                            />
+                          </div>
                         </th>
-                        {services.map(({ key }) => (
-                          <td key={key}>
+                        {pendingWeights.map((pendingWeight) => (
+                          <td key={pendingWeight}>
                             <span className="shipping-cost-skeleton-line" />
-                            <span className="shipping-cost-skeleton-line shipping-cost-skeleton-secondary" />
                           </td>
                         ))}
                       </tr>
@@ -478,65 +423,199 @@ export default function CheckShippingCostSection({ locale = "id" }) {
                 </table>
               </div>
             </div>
-          ) : priceResults.length > 0 && visibleServices.length > 0 ? (
+          ) : quoteResults.length > 0 ? (
             <div className="shipping-cost-table-wrap">
               <table className="shipping-cost-table">
                 <thead>
                   <tr>
-                    <th scope="col">{text.quoteWeight}</th>
-                    {visibleServices.map(({ key, type }) => {
-                      const rule = quote.rules.find((item) => item.type === type);
-                      return (
-                        <th scope="col" key={key}>
-                          <span>{text.serviceNames[key]}</span>
-                          {rule && (
-                            <small className="shipping-cost-table-subheading">
-                              {rule.estimation_from}–{rule.estimation_to} {text.days}
-                            </small>
-                          )}
-                        </th>
-                      );
-                    })}
+                    <th scope="col">{text.courierHeader}</th>
+                    {tableWeights.map((tableWeight) => (
+                      <th scope="col" key={tableWeight}>
+                        {tableWeight} {text.kilogram}
+                      </th>
+                    ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {orderedPriceResults.map((priceResult) => {
+                  {visibleCouriers.map((courier) => {
+                    const packageOptions = [
+                      ...new Set(
+                        quoteResults
+                          .filter((item) => item.courier === courier)
+                          .map((item) => item.package)
+                      ),
+                    ].sort((firstPackage, secondPackage) => {
+                      const comparisonQuoteWeight = quoteWeights.includes(
+                        comparisonWeight
+                      )
+                        ? comparisonWeight
+                        : quoteWeights[0];
+                      const firstPrice = getNumericPrice(
+                        quoteResults.find(
+                          (item) =>
+                            item.courier === courier &&
+                            item.package === firstPackage &&
+                            item.weight === comparisonQuoteWeight
+                        )?.price
+                      );
+                      const secondPrice = getNumericPrice(
+                        quoteResults.find(
+                          (item) =>
+                            item.courier === courier &&
+                            item.package === secondPackage &&
+                            item.weight === comparisonQuoteWeight
+                        )?.price
+                      );
+                      if (firstPrice === null) return secondPrice === null ? 0 : 1;
+                      if (secondPrice === null) return -1;
+                      return firstPrice - secondPrice;
+                    });
+                    const selectedPackage = packageOptions.includes(
+                      selectedPackages[courier]
+                    )
+                      ? selectedPackages[courier]
+                      : packageOptions[0];
+                    const estimate = quoteResults.find(
+                      (item) =>
+                        item.courier === courier &&
+                        item.package === selectedPackage &&
+                        Number.isFinite(item.estimate?.from) &&
+                        Number.isFinite(item.estimate?.to)
+                    )?.estimate;
+                    const comparisonPrice = getNumericPrice(
+                      quoteResults.find(
+                        (item) =>
+                          item.courier === courier &&
+                          item.package === selectedPackage &&
+                          item.weight === comparisonWeight
+                      )?.price
+                    );
+                    const comparisonUnitPrice =
+                      comparisonPrice !== null && comparisonWeight > 0
+                        ? comparisonPrice / comparisonWeight
+                        : null;
+
                     return (
-                      <tr key={priceResult.weight}>
+                      <tr key={courier}>
                         <th scope="row">
-                          {priceResult.weight} {text.kilogram}
+                          <div className="shipping-cost-courier-cell">
+                            {getShippingCourierLogo(courier) ? (
+                              <Image
+                                className="shipping-cost-courier-logo"
+                                src={getShippingCourierLogo(courier)}
+                                alt={courier}
+                                width={132}
+                                height={44}
+                              />
+                            ) : (
+                              <strong>{courier}</strong>
+                            )}
+                            <select
+                              aria-label={`${text.packageForCourier} ${courier}`}
+                              value={selectedPackage}
+                              onChange={(event) =>
+                                setSelectedPackages((current) => ({
+                                  ...current,
+                                  [courier]: event.target.value,
+                                }))
+                              }
+                            >
+                              {packageOptions.map((packageName) => (
+                                <option key={packageName} value={packageName}>
+                                  {packageName}
+                                </option>
+                              ))}
+                            </select>
+                            {estimate && (
+                              <span
+                                className="shipping-cost-estimate"
+                                aria-label={`${text.estimatedDelivery}: ${estimate.from}–${estimate.to} ${text.days}`}
+                              >
+                                <Clock3 size={15} aria-hidden="true" />
+                                <span>
+                                  {estimate.from}–{estimate.to} {text.days}
+                                </span>
+                              </span>
+                            )}
+                          </div>
                         </th>
-                        {visibleServices.map(({ key }) => {
-                          const price = priceResult.price?.[key];
-                          const targetPricePerKg =
-                            targetPriceResult?.price?.[key]?.price_per_kg;
+                        {tableWeights.map((tableWeight) => {
+                          const quoteItem = quoteResults.find(
+                            (item) =>
+                              item.courier === courier &&
+                              item.package === selectedPackage &&
+                              item.weight === tableWeight
+                          );
+                          const currentPrice = getNumericPrice(quoteItem?.price);
+                          const currentUnitPrice =
+                            currentPrice !== null && tableWeight > 0
+                              ? currentPrice / tableWeight
+                              : null;
+                          const savingsPerKg =
+                            comparisonUnitPrice !== null &&
+                            currentUnitPrice !== null &&
+                            currentUnitPrice < comparisonUnitPrice
+                              ? comparisonUnitPrice - currentUnitPrice
+                              : null;
+                          const discountDescription =
+                            savingsPerKg === null
+                              ? ""
+                              : text.discountTooltip
+                                  .replace("{amount}", formatImport(savingsPerKg))
+                                  .replace("{weight}", String(comparisonWeight));
                           const discountPercentage =
-                            priceResult.weight > targetWeight &&
-                            Number.isFinite(targetPricePerKg) &&
-                            targetPricePerKg > 0 &&
-                            Number.isFinite(price?.price_per_kg) &&
-                            price.price_per_kg < targetPricePerKg
-                              ? Math.round(
-                                  ((targetPricePerKg - price.price_per_kg) /
-                                    targetPricePerKg) *
+                            savingsPerKg !== null &&
+                            comparisonUnitPrice !== null &&
+                            comparisonUnitPrice > 0
+                              ? Number(
+                                  (
+                                    (savingsPerKg / comparisonUnitPrice) *
                                     100
+                                  ).toFixed(1)
                                 )
-                              : 0;
+                              : null;
                           return (
-                            <td key={key}>
-                              {price ? (
-                                <span className="shipping-cost-service-price">
-                                  <strong>{formatImport(price.price)}</strong>
-                                  <small>
-                                    {text.pricePerKgHeader}:{" "}
-                                    {formatImport(price.price_per_kg)} / {text.kilogram}
-                                    {discountPercentage > 0 && (
+                            <td key={tableWeight}>
+                              {quoteItem ? (
+                                <div className="shipping-cost-price-cell">
+                                  <span className="shipping-cost-service-price">
+                                    <strong>
+                                      {typeof quoteItem.price === "number"
+                                        ? formatImport(quoteItem.price)
+                                        : quoteItem.price}
+                                    </strong>
+                                    {!quoteItem.tax_included && (
+                                      <span
+                                        className="shipping-tax-tooltip"
+                                        data-tooltip={text.dutiesNotIncluded}
+                                        tabIndex={0}
+                                        role="img"
+                                        aria-label={text.dutiesNotIncluded}
+                                        title={text.dutiesNotIncluded}
+                                      >
+                                        <BadgePercent
+                                          className="shipping-cost-tax-icon"
+                                          size={17}
+                                          aria-hidden="true"
+                                        />
+                                      </span>
+                                    )}
+                                  </span>
+                                  {discountPercentage !== null && (
+                                    <span
+                                      className="shipping-tax-tooltip shipping-cost-discount-tooltip"
+                                      data-tooltip={discountDescription}
+                                      tabIndex={0}
+                                      role="img"
+                                      aria-label={discountDescription}
+                                      title={discountDescription}
+                                    >
                                       <DiscountBadge
                                         discountPercentage={discountPercentage}
                                       />
-                                    )}
-                                  </small>
-                                </span>
+                                    </span>
+                                  )}
+                                </div>
                               ) : (
                                 text.unavailable
                               )}
@@ -546,82 +625,16 @@ export default function CheckShippingCostSection({ locale = "id" }) {
                       </tr>
                     );
                   })}
-                  {pendingWeights.map((pendingWeight) => (
-                    <tr className="shipping-cost-skeleton-row" key={pendingWeight} aria-hidden="true">
-                      <th scope="row">
-                        {pendingWeight} {text.kilogram}
-                      </th>
-                      {visibleServices.map(({ key }) => (
-                        <td key={key}>
-                          <span className="shipping-cost-skeleton-line" />
-                          <span className="shipping-cost-skeleton-line shipping-cost-skeleton-secondary" />
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
                 </tbody>
               </table>
             </div>
-          ) : priceResults.length > 0 ? (
+          ) : quote !== null ? (
             <p className="shipping-cost-empty">{text.noAvailableServices}</p>
           ) : (
             <p className="shipping-cost-empty">{text.emptyResults}</p>
           )}
-          {quote && isLoadingMore && pendingWeights.length > 0 && (
-            <p className="shipping-cost-more-status" role="status">
-              {text.loadingMoreWeight} {pendingWeights.join(", ")} {text.kilogram}
-            </p>
-          )}
-          {quote && moreWeightsError && (
-            <p className="shipping-cost-error" role="alert">{moreWeightsError}</p>
-          )}
         </div>
       </div>
-
-      {quote?.rules?.length > 0 && (
-        <div className="shipping-rule-section">
-          <h3>{text.rulesHeading}</h3>
-          <div className="shipping-rule-cards">
-            {services.map(({ key, type }) => {
-              const rule = quote.rules.find((item) => item.type === type);
-              if (!rule) return null;
-              return (
-                <article className={`shipping-rule-card shipping-rule-${key}`} key={key}>
-                  <h4>{text.serviceNames[key]}</h4>
-                  <p className="shipping-rule-estimation">
-                    {rule.estimation_from}–{rule.estimation_to} {text.days}
-                  </p>
-                  <dl>
-                    {typeof rule.include_duty_tax === "boolean" && (
-                      <div>
-                        <dt>{text.dutiesLabel}</dt>
-                        <dd>{rule.include_duty_tax ? text.included : text.notIncluded}</dd>
-                      </div>
-                    )}
-                    {typeof rule.free_pickup === "boolean" && (
-                      <div>
-                        <dt>{text.pickupLabel}</dt>
-                        <dd>{rule.free_pickup ? text.included : text.notIncluded}</dd>
-                      </div>
-                    )}
-                    {typeof rule.can_consumable === "boolean" && (
-                      <div>
-                        <dt>{text.consumablesLabel}</dt>
-                        <dd>{rule.can_consumable ? text.allowed : text.notAllowed}</dd>
-                      </div>
-                    )}
-                  </dl>
-                  {rule.last_update && (
-                    <p className="shipping-rule-updated">
-                      {text.lastUpdated}: {rule.last_update}
-                    </p>
-                  )}
-                </article>
-              );
-            })}
-          </div>
-        </div>
-      )}
     </section>
   );
 }

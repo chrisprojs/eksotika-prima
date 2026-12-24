@@ -226,8 +226,7 @@
   opacity: 0.7;
 }
 
-.shipping-cost-results h3,
-.shipping-rule-section > h3 {
+.shipping-cost-results h3 {
   margin: 0 0 14px;
   color: #253342;
   font-size: 1.2rem;
@@ -276,6 +275,14 @@
   min-width: 520px;
 }
 
+.shipping-cost-table {
+  table-layout: fixed;
+}
+
+.shipping-cost-table th:first-child {
+  width: 30%;
+}
+
 .shipping-cost-skeleton-line {
   display: block;
   width: 68%;
@@ -286,14 +293,17 @@
   animation: shipping-cost-shimmer 1.4s ease-in-out infinite;
 }
 
-.shipping-cost-skeleton-secondary {
-  width: 48%;
-  margin-top: 9px;
+.shipping-cost-skeleton-package {
+  width: 180px;
+  max-width: 100%;
+  height: 34px;
+  border-radius: 6px;
 }
 
-.shipping-cost-skeleton-row th,
-.shipping-cost-skeleton-row td {
-  vertical-align: middle;
+.shipping-cost-skeleton-estimate {
+  width: 112px;
+  height: 26px;
+  border-radius: 999px;
 }
 
 @keyframes shipping-cost-shimmer {
@@ -316,8 +326,6 @@
   .shipping-cost-table-wrap,
   .shipping-cost-table tbody tr,
   .shipping-cost-error,
-  .shipping-rule-section,
-  .shipping-rule-card,
   .shipping-cost-country-background,
   .shipping-cost-auto-indicator.is-running {
     animation: none;
@@ -347,6 +355,7 @@
   padding: 12px 10px;
   border-bottom: 1px solid #e8ebee;
   white-space: nowrap;
+  vertical-align: middle;
 }
 
 .shipping-cost-table th {
@@ -360,14 +369,6 @@
   background: #fff;
   color: #253342;
   text-align: left;
-}
-
-.shipping-cost-table-subheading {
-  display: block;
-  margin-top: 4px;
-  color: #65717c;
-  font-size: 0.78rem;
-  font-weight: 400;
 }
 
 .shipping-cost-table td {
@@ -388,13 +389,115 @@
 }
 
 .shipping-cost-service-price {
-  display: grid;
-  gap: 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.shipping-cost-service-price small {
-  color: #65717c;
-  font-size: 0.78rem;
+.shipping-cost-price-cell {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+
+.shipping-cost-discount-tooltip .badge-discount {
+  margin-left: 0;
+}
+
+.shipping-cost-courier-cell {
+  display: grid;
+  gap: 8px;
+  min-width: 140px;
+}
+
+.shipping-cost-estimate {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border: 1px solid #e8dfc7;
+  border-radius: 999px;
+  background: #fff9e9;
+  color: #76571d;
+  font-size: 0.8rem;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.shipping-cost-estimate svg {
+  flex: 0 0 auto;
+  color: #a83225;
+}
+
+.shipping-cost-courier-logo {
+  display: block;
+  width: 132px;
+  height: 44px;
+  object-fit: contain;
+  object-position: left center;
+}
+
+.shipping-cost-courier-cell select {
+  max-width: 180px;
+  min-height: 34px;
+  padding: 5px 8px;
+  border: 1px solid #cbd3da;
+  border-radius: 6px;
+  background: #fff;
+  color: #253342;
+  font: inherit;
+}
+
+.shipping-cost-tax-icon {
+  flex: 0 0 auto;
+  color: #a83225;
+}
+
+.shipping-tax-tooltip {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  cursor: help;
+}
+
+.shipping-tax-tooltip::after {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 7px);
+  left: 50%;
+  width: max-content;
+  max-width: 200px;
+  padding: 6px 9px;
+  border-radius: 5px;
+  background: #253342;
+  color: #fff;
+  content: attr(data-tooltip);
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.35;
+  text-align: center;
+  white-space: normal;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate(-50%, -3px);
+  transition: opacity 120ms ease, transform 120ms ease, visibility 120ms ease;
+}
+
+.shipping-tax-tooltip:hover::after,
+.shipping-tax-tooltip:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+
+.shipping-tax-tooltip:focus-visible {
+  border-radius: 3px;
+  outline: 2px solid #14532d;
+  outline-offset: 3px;
 }
 
 .shipping-cost-more-status {
@@ -409,86 +512,6 @@
   color: #a32920;
   font-size: 0.9rem;
   animation: shipping-cost-enter 180ms ease-out both;
-}
-
-.shipping-rule-section {
-  margin-top: 30px;
-  animation: shipping-cost-enter 240ms ease-out both;
-}
-
-.shipping-rule-cards {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.shipping-rule-card {
-  min-width: 0;
-  padding: 20px;
-  border: 1px solid #e4e8ec;
-  border-top: 4px solid #e4b04a;
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 8px 20px rgba(37, 51, 66, 0.07);
-  animation: shipping-cost-enter 240ms ease-out both;
-}
-
-.shipping-rule-card:nth-child(2) {
-  animation-delay: 50ms;
-}
-
-.shipping-rule-card:nth-child(3) {
-  animation-delay: 100ms;
-}
-
-.shipping-rule-regular {
-  border-top-color: #5385b9;
-}
-
-.shipping-rule-express {
-  border-top-color: #c0392b;
-}
-
-.shipping-rule-card h4 {
-  margin: 0;
-  color: #253342;
-  font-size: 1.05rem;
-}
-
-.shipping-rule-estimation {
-  margin: 8px 0 14px;
-  color: #5a6672;
-  font-weight: 600;
-}
-
-.shipping-rule-card dl {
-  display: grid;
-  gap: 10px;
-  margin: 0;
-}
-
-.shipping-rule-card dl > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 0.9rem;
-}
-
-.shipping-rule-card dt {
-  color: #65717c;
-}
-
-.shipping-rule-card dd {
-  margin: 0;
-  color: #253342;
-  font-weight: 600;
-  text-align: right;
-}
-
-.shipping-rule-updated {
-  margin: 16px 0 0;
-  color: #7a858e;
-  font-size: 0.78rem;
 }
 
 @keyframes shipping-cost-enter {
@@ -537,9 +560,5 @@
   .shipping-cost-filter,
   .shipping-cost-results {
     padding: 20px;
-  }
-
-  .shipping-rule-cards {
-    grid-template-columns: 1fr;
   }
 }
