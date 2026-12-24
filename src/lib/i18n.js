@@ -98,6 +98,9 @@ export const dictionary = {
     },
     footer: {
       contactUs: "Hubungi Kami:",
+      addressLabel: "Alamat",
+      address: contactAddress,
+      copyright: "Eksotika Prima",
     },
     reminder: {
       prompt: "Mau Nego Atau Beli? Silakan Hubungi:",
@@ -105,13 +108,11 @@ export const dictionary = {
     home: {
       heroTitle: "Supplier Minyak Gosok Terbesar Se-Indonesia",
       heroSubtitle: "Harga Termurah, Bisa Nego",
-      blast: "Beli Banyak Nego Banyak!",
-      location: contactAddress,
       productsHeading: "Produk Kami",
     },
     about: {
       label: "Tentang Eksotika Prima",
-      heading: "Situs Resmi & Supplier Minyak Gosok Terpercaya di Indonesia",
+      heading: "Situs Resmi & Supplier Minyak Gosok Terbesar di Indonesia",
       description: [
         "Eksotika Prima adalah situs resmi dan supplier minyak gosok, minyak urut, minyak pijat, minyak kayu putih, dan balsem untuk kebutuhan pribadi, toko, reseller, dan pembelian grosir. Kami menyediakan produk asli dari brand ternama seperti Tawon, Beruang, Rejeki Jaya, dan Kuda Bangau dengan harga murah, packing aman, dan layanan cepat.",
         "Setiap produk yang kami jual diproduksi oleh pabrik resmi dengan bahan herbal pilihan yang telah lama dipercaya dalam perawatan tradisional Indonesia. Hal ini menjadikan Eksotika Prima pilihan utama bagi masyarakat yang mencari minyak gosok dan minyak kayu putih asli dengan kualitas terpercaya dan harga grosir.",
@@ -582,6 +583,9 @@ export const dictionary = {
     },
     footer: {
       contactUs: "Contact Us:",
+      addressLabel: "Address",
+      address: contactAddress,
+      copyright: "Eksotika Prima",
     },
     reminder: {
       prompt: "Want to bargain or buy? Please contact:",
@@ -589,13 +593,11 @@ export const dictionary = {
     home: {
       heroTitle: "Indonesia's Largest Massage Oil Supplier",
       heroSubtitle: "Low Prices, Open to Bargain",
-      blast: "Buy More, Bargain More!",
-      location: contactAddress,
       productsHeading: "Our Products",
     },
     about: {
       label: "About Eksotika Prima",
-      heading: "Official Store & Trusted Massage Oil Supplier in Indonesia",
+      heading: "Official Website & Indonesia's Largest Rubbing Oil Supplier",
       description: [
         "Eksotika Prima is the official store and a leading supplier of Indonesian massage oil, rubbing oil, cajuput (eucalyptus) oil, and balm for personal use, shops, resellers, and wholesale buyers. We sell authentic products from trusted brands such as Tawon, Bear (Beruang), Rejeki Jaya, and Kuda Bangau with low prices, safe packing, and fast service.",
         "Every product we sell is made by its official producer using selected herbal ingredients long trusted in Indonesian traditional care. This makes Eksotika Prima a trusted choice for customers looking for genuine massage oil and cajuput oil at wholesale prices.",

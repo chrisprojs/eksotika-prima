@@ -2,30 +2,57 @@
   display: flex;
   background-color: var(--color-section-dark);
   color: white;
-  text-align: center;
   justify-content: center;
   align-items: center;
-  height: 200px;
   width: 100%;
+  padding: 44px 5%;
+  box-sizing: border-box;
 }
 
 .footer-box {
-  display: grid;
-  height: 50%;
-  justify-content: center;
+  width: 100%;
+  max-width: 1200px;
 }
 
-.footer-icon-box {
+.footer-content {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 48px;
+  padding-bottom: 28px;
 }
 
-.footer-contact-column{
-  margin: 1px auto;
+.footer-brand {
+  max-width: 520px;
+}
+
+.footer-brand-name {
+  margin: 0 0 12px;
+  color: var(--color-accent, var(--color-text-on-dark));
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.footer-address {
   display: flex;
-  align-items: center;
-  column-gap: 10px;
+  flex-direction: column;
+  margin: 0;
+  color: rgba(255, 250, 240, 0.82);
+  line-height: 1.7;
+}
+
+.footer-address-label,
+.footer-contact-heading {
+  margin: 0 0 8px;
+  color: var(--color-text-on-dark);
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.footer-contact {
+  min-width: 260px;
 }
 
 .icon-logo {
@@ -33,7 +60,8 @@
 }
 
 .icon-text{
-  margin: 0 15px;
+  display: inline-flex;
+  margin: 0;
   color: white;
   text-decoration: none;
   align-items: center;
@@ -58,11 +86,22 @@
   opacity: 0.8;
 }
 
-.footer-icon-text-box{
+.footer-marketplaces {
   display: flex;
   align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.footer-bottom {
+  display: flex;
   justify-content: center;
-  text-align: center;
+  padding-top: 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  color: rgba(255, 250, 240, 0.68);
+  font-size: 13px;
 }
 
 .footer-reminder {
@@ -77,11 +116,23 @@
 }
 
 @media (max-width: 768px) {
-  .footer-box {
-    height: 80%;
+  .footer {
+    padding: 36px 24px;
   }
 
-  .footer-icon-box {
-    display: grid;
+  .footer-content {
+    flex-direction: column;
+    gap: 28px;
+  }
+
+  .footer-brand,
+  .footer-contact {
+    max-width: none;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .footer-bottom {
+    justify-content: flex-start;
   }
 }

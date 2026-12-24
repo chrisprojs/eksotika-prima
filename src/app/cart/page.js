@@ -384,16 +384,24 @@ export default function CartPage() {
       service.package === selectedPackages[selectedCourier]
   );
   const isOtherShippingSelected = selectedCourier === OTHER_SHIPPING_OPTION;
+  const isManualShippingSelected =
+    isOtherShippingSelected ||
+    Boolean(
+      selectedShippingService &&
+        getNumericShippingPrice(selectedShippingService.price) === null
+    );
   const hasForeignExchangeRate =
     currency !== "IDR" &&
     Number.isFinite(Number(rates?.[currency])) &&
     Number(rates[currency]) > 0;
   const totalProductAmount = totals.import + totals.local;
-  const shippingAmount = Number(selectedShippingService?.price);
+  const shippingAmount = selectedShippingService
+    ? getNumericShippingPrice(selectedShippingService.price)
+    : null;
   const totalPriceAmount =
     selectedShippingService &&
     !lines.some((line) => line.amount === null) &&
-    Number.isFinite(shippingAmount)
+    shippingAmount !== null
       ? totalProductAmount + shippingAmount
       : null;
   const canCheckoutViaWhatsApp =
@@ -405,8 +413,8 @@ export default function CartPage() {
     lines.every((line) => line.product && line.variant && line.amount !== null) &&
     Boolean(
       selectedCountry &&
-        ((selectedShippingService && totalPriceAmount !== null) ||
-          isOtherShippingSelected) &&
+        (isManualShippingSelected ||
+          (selectedShippingService && totalPriceAmount !== null)) &&
         checkoutProfile.name.trim() &&
         checkoutProfile.address.trim() &&
         checkoutProfile.postalCode.trim()
@@ -600,7 +608,7 @@ export default function CartPage() {
           ]
         : []),
       `${checkoutText.shippingCostLabel}: ${
-        isOtherShippingSelected
+        isManualShippingSelected
           ? checkoutText.manualShippingTotal
           : formatCartAmount(shippingAmount)
       }`,
@@ -614,12 +622,12 @@ export default function CartPage() {
       `*${checkoutText.whatsappSummaryHeading}*`,
       `${text.totalProductPrice}: ${formatCartAmount(totalProductAmount)}`,
       `${checkoutText.shippingCostLabel}: ${
-        isOtherShippingSelected
+        isManualShippingSelected
           ? checkoutText.manualShippingTotal
           : formatCartAmount(shippingAmount)
       }`,
       `*${text.totalPrice}: ${
-        isOtherShippingSelected
+        isManualShippingSelected
           ? checkoutText.manualShippingTotal
           : formatCartAmount(totalPriceAmount)
       }*`,

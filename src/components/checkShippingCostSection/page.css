@@ -275,6 +275,14 @@
   min-width: 520px;
 }
 
+.shipping-cost-table {
+  table-layout: fixed;
+}
+
+.shipping-cost-table th:first-child {
+  width: 30%;
+}
+
 .shipping-cost-skeleton-line {
   display: block;
   width: 68%;

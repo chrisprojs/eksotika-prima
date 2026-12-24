@@ -2,8 +2,6 @@ import React from "react";
 import "./page.css";
 import { getTranslations } from "@/lib/i18n";
 
-const aboutYoutubeUrl = "https://www.youtube.com/embed/CkJjPNbH2K8";
-
 function AboutSection({ locale = "id" }) {
   const text = getTranslations(locale).about;
 
@@ -29,17 +27,6 @@ function AboutSection({ locale = "id" }) {
             <span key={point}>{point}</span>
           ))}
         </div>
-      </div>
-
-      <div className="about-video-box">
-        <iframe
-          className="about-video"
-          src={aboutYoutubeUrl}
-          title={text.videoLabel}
-          aria-label={text.videoLabel}
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-          allowFullScreen
-        />
       </div>
     </section>
   );

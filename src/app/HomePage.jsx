@@ -1,4 +1,3 @@
-import Image from "next/image";
 import CardLoad from "@/components/cardLoad/page";
 import ReasonSection from "@/components/reasonSection/page";
 import AboutSection from "@/components/aboutSection/page";
@@ -18,27 +17,6 @@ export default function HomePage({ locale = "id" }) {
   return (
     <>
       <OrganizationJsonLd locale={locale} />
-      <div className="home-img-container">
-        <Image
-          src="/asset/home_template_1.jpg"
-          alt="Eksotika Prima"
-          className="home-img-template"
-          width={1024}
-          height={256}
-          sizes="100vw"
-          priority
-        />
-        <div className="home-img-banner-text">
-          <h1 className="home-img-text">{text.heroTitle}</h1>
-          <h2 className="home-img-text2">{text.heroSubtitle}</h2>
-        </div>
-        <div className="home-blast-sign">
-          <p>{text.blast}</p>
-        </div>
-      </div>
-      <div className="home-location-box page-dark">
-        <p className="home-location-text">{text.location}</p>
-      </div>
       <div className="page-container home-about-container page-dark">
         <AboutSection locale={locale}/>
       </div>
