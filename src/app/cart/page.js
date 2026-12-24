@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { BadgePercent, Clock3 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -18,6 +19,7 @@ import {
 import { getCheckoutProfile, saveCheckoutProfile as saveCheckoutProfileAction } from "./actions";
 import {
   fetchShippingPrices,
+  getShippingCourierLogo,
   searchShippingCountries,
 } from "@/lib/shippingApi";
 import {
@@ -27,6 +29,11 @@ import {
   getTranslations,
 } from "@/lib/i18n";
 import "./page.css";
+
+function getNumericShippingPrice(price) {
+  const numericPrice = typeof price === "number" ? price : Number(price);
+  return Number.isFinite(numericPrice) ? numericPrice : null;
+}
 
 export default function CartPage() {
   const pathname = usePathname() || "/";
@@ -61,6 +68,7 @@ export default function CartPage() {
   const [countryError, setCountryError] = useState("");
   const [shippingQuote, setShippingQuote] = useState(null);
   const [selectedCourier, setSelectedCourier] = useState("");
+  const [selectedPackages, setSelectedPackages] = useState({});
   const [isLoadingQuote, setIsLoadingQuote] = useState(false);
   const [shippingError, setShippingError] = useState("");
 
@@ -276,6 +284,7 @@ export default function CartPage() {
     if (!selectedCountryId || hasUnavailableWeight || shippingWeight <= 0) {
       setShippingQuote(null);
       setSelectedCourier("");
+      setSelectedPackages({});
       setIsLoadingQuote(false);
       setShippingError("");
       return undefined;
@@ -285,6 +294,7 @@ export default function CartPage() {
     async function loadShippingQuote() {
       setShippingQuote(null);
       setSelectedCourier("");
+      setSelectedPackages({});
       setIsLoadingQuote(true);
       setShippingError("");
 
@@ -320,29 +330,35 @@ export default function CartPage() {
     shippingWeight,
   ]);
 
-  const shippingPriceResult = shippingQuote?.prices?.find(
-    (price) => price.weight === shippingWeight
-  );
-  const shippingServices = [
-    { key: "eco", type: "ECO" },
-    { key: "regular", type: "REGULAR" },
-    { key: "express", type: "EXPRESS" },
-  ]
-    .map(({ key, type }) => {
-      const rule = shippingQuote?.rules?.find((item) => item.type === type);
-      const price = shippingPriceResult?.price?.[key];
-      return rule && price ? { key, rule, price } : null;
-    })
-    .filter(Boolean);
+  const shippingServices = (shippingQuote ?? []).map((service) => ({
+    ...service,
+    key: `${service.courier}::${service.package}`,
+  }));
+  const shippingCourierGroups = [
+    ...new Set(shippingServices.map((service) => service.courier)),
+  ].map((courier) => ({
+    courier,
+    services: shippingServices
+      .filter((service) => service.courier === courier)
+      .sort((first, second) => {
+        const firstPrice = getNumericShippingPrice(first.price);
+        const secondPrice = getNumericShippingPrice(second.price);
+        if (firstPrice === null) return secondPrice === null ? 0 : 1;
+        if (secondPrice === null) return -1;
+        return firstPrice - secondPrice;
+      }),
+  }));
   const selectedShippingService = shippingServices.find(
-    (service) => service.key === selectedCourier
+    (service) =>
+      service.courier === selectedCourier &&
+      service.package === selectedPackages[selectedCourier]
   );
   const hasForeignExchangeRate =
     currency !== "IDR" &&
     Number.isFinite(Number(rates?.[currency])) &&
     Number(rates[currency]) > 0;
   const totalProductAmount = totals.import + totals.local;
-  const shippingAmount = Number(selectedShippingService?.price.price);
+  const shippingAmount = Number(selectedShippingService?.price);
   const totalPriceAmount =
     selectedShippingService &&
     !lines.some((line) => line.amount === null) &&
@@ -404,6 +420,13 @@ export default function CartPage() {
       : idrPrice;
   }
 
+  function formatShippingAmount(amount) {
+    const numericAmount = Number(amount);
+    return Number.isFinite(numericAmount)
+      ? formatCartAmount(numericAmount)
+      : String(amount);
+  }
+
   function getCountryName(country) {
     return locale === "id" ? country.name_id_lang || country.name : country.name;
   }
@@ -440,6 +463,20 @@ export default function CartPage() {
     setCountries([]);
     setCountryError("");
     setShippingError("");
+    setSelectedCourier("");
+    setSelectedPackages({});
+  }
+
+  function chooseCourier(courier, services) {
+    setSelectedCourier(courier);
+    setSelectedPackages((current) => ({
+      ...current,
+      [courier]: services.some(
+        (service) => service.package === current[courier]
+      )
+        ? current[courier]
+        : services[0]?.package ?? "",
+    }));
   }
 
   async function saveCheckoutProfile(event) {
@@ -518,10 +555,14 @@ export default function CartPage() {
       `${checkoutText.countryLabel}: ${getCountryName(selectedCountry)}`,
       "",
       `*${checkoutText.whatsappShippingHeading}*`,
-      `${checkoutText.selectedShippingServiceLabel}: ${shippingText.serviceNames[selectedShippingService.key]}`,
+      `${checkoutText.selectedShippingServiceLabel}: ${selectedShippingService.courier} - ${selectedShippingService.package}`,
       `${checkoutText.packageWeight}: ${formatWeight(totalWeight)} ${shippingText.kilogram}`,
       `${checkoutText.chargeableWeight}: ${shippingWeight} ${shippingText.kilogram}`,
-      `${checkoutText.estimatedDelivery}: ${selectedShippingService.rule.estimation_from}–${selectedShippingService.rule.estimation_to} ${shippingText.days}`,
+      ...(selectedShippingService.estimate
+        ? [
+            `${checkoutText.estimatedDelivery}: ${selectedShippingService.estimate.from}–${selectedShippingService.estimate.to} ${shippingText.days}`,
+          ]
+        : []),
       `${checkoutText.shippingCostLabel}: ${formatCartAmount(shippingAmount)}`,
       "",
       `*${checkoutText.whatsappReceiptHeading}*`,
@@ -669,6 +710,7 @@ export default function CartPage() {
                       setCountryError("");
                       setShippingQuote(null);
                       setSelectedCourier("");
+                      setSelectedPackages({});
                       setShippingError("");
                     }}
                   />
@@ -752,63 +794,106 @@ export default function CartPage() {
                         {checkoutText.noServices}
                       </p>
                     )}
-                  {shippingServices.map((service) => (
-                    <label className="cart-shipping-option" key={service.key}>
-                      <input
-                        type="radio"
-                        name="cart-shipping-service"
-                        value={service.key}
-                        checked={selectedCourier === service.key}
-                        onChange={() => setSelectedCourier(service.key)}
-                      />
-                      <span className="cart-shipping-option-info">
-                        <strong>{shippingText.serviceNames[service.key]}</strong>
-                        <small>
-                          {service.rule.estimation_from}–{service.rule.estimation_to}{" "}
-                          {shippingText.days}
-                        </small>
-                        <dl className="cart-shipping-rule-list">
-                          {typeof service.rule.include_duty_tax === "boolean" && (
-                            <div>
-                              <dt>{shippingText.dutiesLabel}</dt>
-                              <dd>
-                                {service.rule.include_duty_tax
-                                  ? shippingText.included
-                                  : shippingText.notIncluded}
-                              </dd>
-                            </div>
+                  {shippingCourierGroups.map((group) => {
+                    const selectedPackage = group.services.find(
+                      (service) =>
+                        service.package === selectedPackages[group.courier]
+                    ) ?? group.services[0];
+                    const courierLogo = getShippingCourierLogo(group.courier);
+
+                    return (
+                      <div
+                        className={`cart-shipping-option${selectedCourier === group.courier ? " is-selected" : ""}`}
+                        key={group.courier}
+                      >
+                        <label className="cart-shipping-option-header">
+                          <input
+                            type="radio"
+                            name="cart-shipping-courier"
+                            value={group.courier}
+                            aria-label={group.courier}
+                            checked={selectedCourier === group.courier}
+                            onChange={() =>
+                              chooseCourier(group.courier, group.services)
+                            }
+                          />
+                          {courierLogo && (
+                            <Image
+                              className="cart-shipping-courier-logo"
+                              src={courierLogo}
+                              alt=""
+                              width={132}
+                              height={44}
+                            />
                           )}
-                          {typeof service.rule.free_pickup === "boolean" && (
-                            <div>
-                              <dt>{shippingText.pickupLabel}</dt>
-                              <dd>
-                                {service.rule.free_pickup
-                                  ? shippingText.included
-                                  : shippingText.notIncluded}
-                              </dd>
-                            </div>
-                          )}
-                          {typeof service.rule.can_consumable === "boolean" && (
-                            <div>
-                              <dt>{shippingText.consumablesLabel}</dt>
-                              <dd>
-                                {service.rule.can_consumable
-                                  ? shippingText.allowed
-                                  : shippingText.notAllowed}
-                              </dd>
-                            </div>
-                          )}
-                          {service.rule.last_update && (
-                            <div>
-                              <dt>{shippingText.lastUpdated}</dt>
-                              <dd>{service.rule.last_update}</dd>
-                            </div>
-                          )}
-                        </dl>
-                      </span>
-                      <strong>{formatCartAmount(service.price.price)}</strong>
-                    </label>
-                  ))}
+                          {!courierLogo && <strong>{group.courier}</strong>}
+                        </label>
+
+                        <div className="cart-shipping-option-details">
+                          <label className="cart-shipping-package">
+                            <span>{checkoutText.packageSelectionLabel}</span>
+                            <select
+                              aria-label={`${shippingText.packageForCourier} ${group.courier}`}
+                              value={selectedPackage?.package ?? ""}
+                              onChange={(event) => {
+                                setSelectedCourier(group.courier);
+                                setSelectedPackages((current) => ({
+                                  ...current,
+                                  [group.courier]: event.target.value,
+                                }));
+                              }}
+                            >
+                              {group.services.map((service) => (
+                                <option
+                                  key={service.key}
+                                  value={service.package}
+                                >
+                                  {service.package} — {formatShippingAmount(service.price)}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+
+                          <div className="cart-shipping-option-detail">
+                            <span>{checkoutText.shippingCostLabel}</span>
+                            <strong>
+                              {formatShippingAmount(selectedPackage?.price)}
+                              {selectedPackage && !selectedPackage.tax_included && (
+                                <span
+                                  className="shipping-tax-tooltip"
+                                  data-tooltip={shippingText.dutiesNotIncluded}
+                                  tabIndex={0}
+                                  role="img"
+                                  aria-label={shippingText.dutiesNotIncluded}
+                                  title={shippingText.dutiesNotIncluded}
+                                >
+                                  <BadgePercent
+                                    className="cart-shipping-tax-icon"
+                                    size={17}
+                                    aria-hidden="true"
+                                  />
+                                </span>
+                              )}
+                            </strong>
+                          </div>
+                          <div className="cart-shipping-option-detail">
+                            <span>{checkoutText.estimatedDelivery}</span>
+                            <strong className="cart-shipping-estimate">
+                              {selectedPackage?.estimate
+                                ? (
+                                  <>
+                                    <Clock3 size={15} aria-hidden="true" />
+                                    {selectedPackage.estimate.from}–
+                                    {selectedPackage.estimate.to} {shippingText.days}
+                                  </>
+                                )
+                                : shippingText.unavailable}
+                            </strong>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </fieldset>
               </div>
 
@@ -1026,7 +1111,7 @@ export default function CartPage() {
               <p>
                 {checkoutText.selectedCourier}:{" "}
                 <strong>
-                  {formatCartAmount(selectedShippingService.price.price)}
+                  {formatShippingAmount(selectedShippingService.price)}
                 </strong>
               </p>
             )}
