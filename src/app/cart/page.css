@@ -313,6 +313,13 @@
   flex: 0 0 auto;
 }
 
+.cart-shipping-other-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #555;
+  font-size: 0.9rem;
+}
+
 .cart-shipping-courier-logo {
   display: block;
   flex: 0 0 auto;

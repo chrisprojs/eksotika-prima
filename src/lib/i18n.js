@@ -440,6 +440,10 @@ export const dictionary = {
           "Nama, alamat, kode pos, serta email dan nomor telepon opsional Anda digunakan untuk menyiapkan pesanan dan pengiriman. Detail ini disimpan dalam cookie terenkripsi di perangkat Anda selama 3 bulan dan akan disertakan dalam pesan WhatsApp saat Anda melanjutkan checkout.",
         closePrivacyPolicy: "Tutup",
         selectedCourier: "Biaya Pengiriman",
+        otherShippingOption: "Lainnya",
+        manualShippingQuote:
+          "Ongkos kirim akan dikonfirmasi melalui WhatsApp.",
+        manualShippingTotal: "Dikonfirmasi setelah tarif pengiriman ditentukan",
         checkoutViaWhatsApp: "Checkout via WhatsApp",
         completeCheckoutForWhatsApp:
           "Pilih negara tujuan dan layanan pengiriman, lalu lengkapi nama, alamat, dan kode pos untuk checkout.",
@@ -920,6 +924,10 @@ export const dictionary = {
           "Your name, address, postal code, and optional email and phone number are used to prepare your order and arrange shipping. These details are stored in an encrypted cookie on your device for 3 months and will be included in the WhatsApp message when you continue checkout.",
         closePrivacyPolicy: "Close",
         selectedCourier: "Shipping Cost",
+        otherShippingOption: "Others",
+        manualShippingQuote:
+          "Shipping cost will be confirmed via WhatsApp.",
+        manualShippingTotal: "To be confirmed after the shipping quote",
         checkoutViaWhatsApp: "Checkout via WhatsApp",
         completeCheckoutForWhatsApp:
           "Choose a destination and shipping service, then enter the recipient's name, address, and postal code to continue.",

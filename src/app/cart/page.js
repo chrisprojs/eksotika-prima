@@ -30,9 +30,27 @@ import {
 } from "@/lib/i18n";
 import "./page.css";
 
+const OTHER_SHIPPING_OPTION = "__other__";
+const PRIVACY_POLICY_COOKIE = "ep_privacy_policy_accepted";
+const PRIVACY_POLICY_COOKIE_MAX_AGE = 90 * 24 * 60 * 60;
+
 function getNumericShippingPrice(price) {
   const numericPrice = typeof price === "number" ? price : Number(price);
   return Number.isFinite(numericPrice) ? numericPrice : null;
+}
+
+function hasSavedPrivacyPolicyConsent() {
+  return document.cookie
+    .split(";")
+    .some((cookie) => cookie.trim() === `${PRIVACY_POLICY_COOKIE}=1`);
+}
+
+function savePrivacyPolicyConsent(isAccepted) {
+  const secureAttribute =
+    window.location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = isAccepted
+    ? `${PRIVACY_POLICY_COOKIE}=1; Max-Age=${PRIVACY_POLICY_COOKIE_MAX_AGE}; Path=/; SameSite=Lax${secureAttribute}`
+    : `${PRIVACY_POLICY_COOKIE}=; Max-Age=0; Path=/; SameSite=Lax${secureAttribute}`;
 }
 
 export default function CartPage() {
@@ -67,6 +85,8 @@ export default function CartPage() {
   const [isSearchingCountries, setIsSearchingCountries] = useState(false);
   const [countryError, setCountryError] = useState("");
   const [shippingQuote, setShippingQuote] = useState(null);
+  const [completedShippingQuoteKey, setCompletedShippingQuoteKey] =
+    useState(null);
   const [selectedCourier, setSelectedCourier] = useState("");
   const [selectedPackages, setSelectedPackages] = useState({});
   const [isLoadingQuote, setIsLoadingQuote] = useState(false);
@@ -161,6 +181,10 @@ export default function CartPage() {
       cancelled = true;
     };
   }, [checkoutText.profileLoadError]);
+
+  useEffect(() => {
+    setHasAcceptedPrivacyPolicy(hasSavedPrivacyPolicyConsent());
+  }, []);
 
   useEffect(() => {
     const dialog = privacyDialogRef.current;
@@ -279,6 +303,10 @@ export default function CartPage() {
   );
   const shippingWeight = Math.ceil(totalWeight);
   const selectedCountryId = selectedCountry?.id;
+  const shippingQuoteKey =
+    selectedCountryId && !hasUnavailableWeight && shippingWeight > 0
+      ? `${selectedCountryId}:${shippingWeight}`
+      : null;
 
   useEffect(() => {
     if (!selectedCountryId || hasUnavailableWeight || shippingWeight <= 0) {
@@ -291,6 +319,7 @@ export default function CartPage() {
     }
 
     const controller = new AbortController();
+    const quoteKey = `${selectedCountryId}:${shippingWeight}`;
     async function loadShippingQuote() {
       setShippingQuote(null);
       setSelectedCourier("");
@@ -316,6 +345,7 @@ export default function CartPage() {
       } finally {
         if (!controller.signal.aborted) {
           setIsLoadingQuote(false);
+          setCompletedShippingQuoteKey(quoteKey);
         }
       }
     }
@@ -353,6 +383,7 @@ export default function CartPage() {
       service.courier === selectedCourier &&
       service.package === selectedPackages[selectedCourier]
   );
+  const isOtherShippingSelected = selectedCourier === OTHER_SHIPPING_OPTION;
   const hasForeignExchangeRate =
     currency !== "IDR" &&
     Number.isFinite(Number(rates?.[currency])) &&
@@ -368,14 +399,14 @@ export default function CartPage() {
   const canCheckoutViaWhatsApp =
     !loading &&
     !isLoadingProfile &&
-    !isLoadingQuote &&
+    (!isLoadingQuote || isOtherShippingSelected) &&
     hasAcceptedPrivacyPolicy &&
     cart.length > 0 &&
     lines.every((line) => line.product && line.variant && line.amount !== null) &&
     Boolean(
       selectedCountry &&
-        selectedShippingService &&
-        totalPriceAmount !== null &&
+        ((selectedShippingService && totalPriceAmount !== null) ||
+          isOtherShippingSelected) &&
         checkoutProfile.name.trim() &&
         checkoutProfile.address.trim() &&
         checkoutProfile.postalCode.trim()
@@ -459,6 +490,7 @@ export default function CartPage() {
 
   function chooseCountry(country) {
     setSelectedCountry(country);
+    setCompletedShippingQuoteKey(null);
     setCountryQuery(getCountryName(country));
     setCountries([]);
     setCountryError("");
@@ -555,15 +587,23 @@ export default function CartPage() {
       `${checkoutText.countryLabel}: ${getCountryName(selectedCountry)}`,
       "",
       `*${checkoutText.whatsappShippingHeading}*`,
-      `${checkoutText.selectedShippingServiceLabel}: ${selectedShippingService.courier} - ${selectedShippingService.package}`,
+      `${checkoutText.selectedShippingServiceLabel}: ${
+        selectedShippingService
+          ? `${selectedShippingService.courier} - ${selectedShippingService.package}`
+          : checkoutText.otherShippingOption
+      }`,
       `${checkoutText.packageWeight}: ${formatWeight(totalWeight)} ${shippingText.kilogram}`,
       `${checkoutText.chargeableWeight}: ${shippingWeight} ${shippingText.kilogram}`,
-      ...(selectedShippingService.estimate
+      ...(selectedShippingService?.estimate
         ? [
             `${checkoutText.estimatedDelivery}: ${selectedShippingService.estimate.from}–${selectedShippingService.estimate.to} ${shippingText.days}`,
           ]
         : []),
-      `${checkoutText.shippingCostLabel}: ${formatCartAmount(shippingAmount)}`,
+      `${checkoutText.shippingCostLabel}: ${
+        isOtherShippingSelected
+          ? checkoutText.manualShippingTotal
+          : formatCartAmount(shippingAmount)
+      }`,
       "",
       `*${checkoutText.whatsappReceiptHeading}*`,
       `${checkoutText.name}: ${checkoutProfile.name.trim()}`,
@@ -573,8 +613,16 @@ export default function CartPage() {
       "",
       `*${checkoutText.whatsappSummaryHeading}*`,
       `${text.totalProductPrice}: ${formatCartAmount(totalProductAmount)}`,
-      `${checkoutText.shippingCostLabel}: ${formatCartAmount(shippingAmount)}`,
-      `*${text.totalPrice}: ${formatCartAmount(totalPriceAmount)}*`,
+      `${checkoutText.shippingCostLabel}: ${
+        isOtherShippingSelected
+          ? checkoutText.manualShippingTotal
+          : formatCartAmount(shippingAmount)
+      }`,
+      `*${text.totalPrice}: ${
+        isOtherShippingSelected
+          ? checkoutText.manualShippingTotal
+          : formatCartAmount(totalPriceAmount)
+      }*`,
       "",
       checkoutText.whatsappClosing,
     ].join("\n");
@@ -887,13 +935,38 @@ export default function CartPage() {
                                     {selectedPackage.estimate.to} {shippingText.days}
                                   </>
                                 )
-                                : shippingText.unavailable}
+                                : "?"}
                             </strong>
                           </div>
                         </div>
                       </div>
                     );
                   })}
+                  {selectedCountry &&
+                    shippingQuoteKey !== null &&
+                    completedShippingQuoteKey === shippingQuoteKey &&
+                    !isLoadingQuote && (
+                      <div
+                        className={`cart-shipping-option${isOtherShippingSelected ? " is-selected" : ""}`}
+                      >
+                        <label className="cart-shipping-option-header">
+                          <input
+                            type="radio"
+                            name="cart-shipping-courier"
+                            value={OTHER_SHIPPING_OPTION}
+                            aria-label={checkoutText.otherShippingOption}
+                            checked={isOtherShippingSelected}
+                            onChange={() =>
+                              setSelectedCourier(OTHER_SHIPPING_OPTION)
+                            }
+                          />
+                          <strong>{checkoutText.otherShippingOption}</strong>
+                        </label>
+                        <p className="cart-shipping-other-note">
+                          {checkoutText.manualShippingQuote}
+                        </p>
+                      </div>
+                    )}
                 </fieldset>
               </div>
 
@@ -1049,9 +1122,11 @@ export default function CartPage() {
                       type="checkbox"
                       required
                       checked={hasAcceptedPrivacyPolicy}
-                      onChange={(event) =>
-                        setHasAcceptedPrivacyPolicy(event.target.checked)
-                      }
+                      onChange={(event) => {
+                        const isAccepted = event.target.checked;
+                        setHasAcceptedPrivacyPolicy(isAccepted);
+                        savePrivacyPolicyConsent(isAccepted);
+                      }}
                     />
                     <span>
                       <label htmlFor="cart-privacy-consent">
@@ -1115,10 +1190,22 @@ export default function CartPage() {
                 </strong>
               </p>
             )}
+            {isOtherShippingSelected && (
+              <p>
+                {checkoutText.selectedCourier}:{" "}
+                <strong>{checkoutText.manualShippingTotal}</strong>
+              </p>
+            )}
             {totalPriceAmount !== null && (
               <p className="cart-summary-total">
                 <strong>{text.totalPrice}</strong>
                 <strong>{formatCartAmount(totalPriceAmount)}</strong>
+              </p>
+            )}
+            {isOtherShippingSelected && (
+              <p className="cart-summary-total">
+                <strong>{text.totalPrice}</strong>
+                <strong>{checkoutText.manualShippingTotal}</strong>
               </p>
             )}
             {whatsappCheckoutUrl ? (
