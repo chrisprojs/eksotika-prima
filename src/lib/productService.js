@@ -6,7 +6,6 @@ import { requestBackend } from "@/lib/backendApi";
 import { defaultLocale, locales, normalizeLocale } from "@/lib/i18n";
 
 function productQuery({
-  locale = defaultLocale,
   description = false,
   productId,
   productIds,
@@ -14,7 +13,6 @@ function productQuery({
   offset,
 } = {}) {
   const params = new URLSearchParams({
-    lang: normalizeLocale(locale),
     description: String(description),
   });
   if (productId !== undefined) params.set("productId", String(productId));
@@ -26,7 +24,11 @@ function productQuery({
 
 async function fetchProducts(options) {
   const params = productQuery(options);
-  const products = await requestBackend(`/products?${params}`);
+  const products = await requestBackend(`/products?${params}`, {
+    headers: {
+      "Accept-Language": normalizeLocale(options?.locale ?? defaultLocale),
+    },
+  });
   if (!Array.isArray(products)) {
     throw new Error("Backend product response was not a list");
   }

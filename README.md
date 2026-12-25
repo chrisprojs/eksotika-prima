@@ -21,13 +21,14 @@ removed; admin clients call the backend's protected `/api/v1/admin/...`
 endpoints directly with `Authorization: Bearer <ADMIN_API_KEY>`. Never put the
 key in website code or expose it with a `NEXT_PUBLIC_` prefix.
 
-Public product reads use `GET /api/v1/products?lang=en&description=false`.
-Public news reads use `GET /api/v1/news?lang=en&contentHtml=false`. Both
-language parameters accept `en` or `id` and default to `en`; the optional
-description/content flags default to false so list pages do not transfer long
-text fields. Detail pages request the full text explicitly. Both endpoints
-also support `limit` and `offset`. Public reads do not pass through Next.js API
-routes. Images are served from `public/asset` at `/asset/...`.
+Public product reads use `GET /api/v1/products?description=false`.
+Public news reads use `GET /api/v1/news?contentHtml=false`. Set the
+`Accept-Language` header to `en` or `id` to select the content language; it
+defaults to `en`. The optional description/content flags default to false so
+list pages do not transfer long text fields. Detail pages request the full text
+explicitly. Both endpoints also support `limit` and `offset`. Public reads do
+not pass through Next.js API routes. Images are served from `public/asset` at
+`/asset/...`.
 
 ## Cart shipping details
 

@@ -3,7 +3,6 @@ import { defaultLocale, locales, normalizeLocale } from "@/lib/i18n";
 import { getProductsByIds } from "@/lib/productService";
 
 function newsQuery({
-  locale = defaultLocale,
   slug,
   limit,
   offset,
@@ -12,7 +11,6 @@ function newsQuery({
   contentHtml = false,
 } = {}) {
   const params = new URLSearchParams({
-    lang: normalizeLocale(locale),
     contentHtml: String(contentHtml),
   });
   if (slug) params.set("slug", slug);
@@ -24,7 +22,11 @@ function newsQuery({
 }
 
 async function fetchNewsList(options) {
-  const news = await requestBackend(`/news?${newsQuery(options)}`);
+  const news = await requestBackend(`/news?${newsQuery(options)}`, {
+    headers: {
+      "Accept-Language": normalizeLocale(options?.locale ?? defaultLocale),
+    },
+  });
   if (!Array.isArray(news)) {
     throw new Error("Backend news response was not a list");
   }
@@ -92,9 +94,11 @@ export async function getPublishedNewsBySlug(
   _now = new Date(),
   includeContent = false,
 ) {
-  const params = newsQuery({ locale, slug, contentHtml: includeContent });
+  const params = newsQuery({ slug, contentHtml: includeContent });
   try {
-    const news = await requestBackend(`/news?${params}`);
+    const news = await requestBackend(`/news?${params}`, {
+      headers: { "Accept-Language": normalizeLocale(locale) },
+    });
     if (!news || typeof news !== "object" || Array.isArray(news)) {
       return null;
     }
