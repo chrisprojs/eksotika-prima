@@ -1,7 +1,7 @@
 "use server";
 
 import { getProductsPage } from "@/lib/productService";
-import { normalizeLocale, siteLocales } from "@/lib/i18n";
+import { siteLocales } from "@/lib/i18n";
 import { PRODUCT_PAGE_SIZE } from "./constants";
 
 const MAX_PRODUCT_OFFSET = 100_000;
@@ -19,5 +19,5 @@ export async function getMoreProducts(locale, offset) {
     throw new Error("Invalid product offset");
   }
 
-  return getProductsPage(normalizeLocale(locale), offset, PRODUCT_PAGE_SIZE);
+  return getProductsPage(locale, offset, PRODUCT_PAGE_SIZE);
 }

@@ -53,8 +53,8 @@ const importCurrencyByLocale = {
   "zh-hk": "HKD",
   "zh-mo": "MOP",
   "zh-sg": "SGD",
-  jp: "JPY",
-  kr: "KRW",
+  ja: "JPY",
+  ko: "KRW",
 };
 
 // Direct Frankfurter v2 endpoint. Exported so the client provider can fetch it

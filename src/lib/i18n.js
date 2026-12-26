@@ -26,14 +26,21 @@ export const otherLanguageLocales = [
   "zh-hk",
   "zh-mo",
   "zh-sg",
-  "jp",
-  "kr",
+  "ja",
+  "ko",
 ];
 export const regionalRouteLocales = [
   ...regionalEnglishLocales,
   ...otherLanguageLocales,
 ];
 export const siteLocales = [defaultLocale, englishLocale, ...regionalRouteLocales];
+export const backendContentLocales = [
+  defaultLocale,
+  englishLocale,
+  "zh",
+  "ja",
+  "ko",
+];
 
 const localeLanguageTags = {
   id: "id-ID",
@@ -56,8 +63,8 @@ const localeLanguageTags = {
   "zh-hk": "zh-HK",
   "zh-mo": "zh-MO",
   "zh-sg": "zh-SG",
-  jp: "ja-JP",
-  kr: "ko-KR",
+  ja: "ja-JP",
+  ko: "ko-KR",
 };
 
 export function normalizeLocale(locale) {
@@ -194,9 +201,37 @@ export function getRegionalMetadata(metadata, path, locale) {
 }
 
 export function getSiteLocalesForContentLocale(locale) {
-  return normalizeLocale(locale) === englishLocale
-    ? [englishLocale, ...regionalRouteLocales]
-    : [defaultLocale];
+  const localeKey = String(locale || "").toLowerCase();
+  if (localeKey === englishLocale || regionalEnglishLocales.includes(localeKey)) {
+    return [englishLocale, ...regionalEnglishLocales];
+  }
+  if (localeKey === "zh") {
+    return ["zh", "zh-tw", "zh-hk", "zh-mo", "zh-sg"];
+  }
+  if (localeKey === "ja") {
+    return ["ja"];
+  }
+  if (localeKey === "ko") {
+    return ["ko"];
+  }
+  return [defaultLocale];
+}
+
+export function getContentLocaleForSiteLocale(locale) {
+  const localeKey = String(locale || "").toLowerCase();
+  if (localeKey === englishLocale || regionalEnglishLocales.includes(localeKey)) {
+    return englishLocale;
+  }
+  if (["zh", "zh-tw", "zh-hk", "zh-mo", "zh-sg"].includes(localeKey)) {
+    return "zh";
+  }
+  if (localeKey === "ja") {
+    return "ja";
+  }
+  if (localeKey === "ko") {
+    return "ko";
+  }
+  return defaultLocale;
 }
 
 export function formatCurrency(price, currency = "IDR") {

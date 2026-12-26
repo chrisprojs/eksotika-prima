@@ -3,7 +3,11 @@ import {
   applyImportCurrencyToProducts,
 } from "@/lib/currency";
 import { requestBackend } from "@/lib/backendApi";
-import { defaultLocale, locales, normalizeLocale } from "@/lib/i18n";
+import {
+  backendContentLocales,
+  defaultLocale,
+  getLocaleLanguageTag,
+} from "@/lib/i18n";
 
 function productQuery({
   description = false,
@@ -26,7 +30,7 @@ async function fetchProducts(options) {
   const params = productQuery(options);
   const products = await requestBackend(`/products?${params}`, {
     headers: {
-      "Accept-Language": normalizeLocale(options?.locale ?? defaultLocale),
+      "Accept-Language": getLocaleLanguageTag(options?.locale ?? defaultLocale),
     },
   });
   if (!Array.isArray(products)) {
@@ -97,7 +101,7 @@ export async function getProductsByIds(productIds = [], locale = defaultLocale) 
 
 export async function getSitemapProducts(description = false) {
   const productsByLocale = await Promise.all(
-    locales.map(async (locale) => [
+    backendContentLocales.map(async (locale) => [
       locale,
       await fetchAllProducts({ locale, description }),
     ]),
@@ -110,9 +114,11 @@ export async function getSitemapProducts(description = false) {
         title: {},
         merk: {},
         detail: {},
+        supportedLocales: [],
       };
       localized.title[locale] = product.title;
       localized.merk[locale] = product.merk;
+      localized.supportedLocales.push(locale);
       if (product.detail !== undefined) {
         localized.detail[locale] = product.detail;
       }

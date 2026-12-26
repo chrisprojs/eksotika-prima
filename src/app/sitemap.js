@@ -1,12 +1,12 @@
 import { getSitemapNewsList } from "@/lib/newsService";
 import { getSitemapProducts } from "@/lib/productService";
 import {
+  getContentLocaleForSiteLocale,
   getLocaleLanguageTag,
   getLocalizedUrl,
   getSiteLocalesForContentLocale,
   siteLocales,
 } from "@/lib/i18n";
-import { getProductSupportedLocales } from "@/lib/dbLocalization";
 import { connection } from "next/server";
 
 function alternatesForLocalizedPaths(localizedPaths) {
@@ -37,7 +37,7 @@ function localizedSitemapEntries(path, options = {}) {
 }
 
 function localizedProductSitemapEntries(product) {
-  const supportedLocales = getProductSupportedLocales(product).flatMap(
+  const supportedLocales = (product.supportedLocales || []).flatMap(
     getSiteLocalesForContentLocale
   );
   const localizedPaths = Object.fromEntries(
@@ -58,10 +58,13 @@ function localizedNewsSitemapEntries(news) {
   );
   const localizedPaths = Object.fromEntries(
     supportedLocales
-      .map((locale) => [
-        locale,
-        `/news/${news.localized?.[locale]?.slug || news.localized?.en?.slug || ""}`,
-      ])
+      .map((locale) => {
+        const contentLocale = getContentLocaleForSiteLocale(locale);
+        return [
+          locale,
+          `/news/${news.localized?.[contentLocale]?.slug || news.localized?.en?.slug || ""}`,
+        ];
+      })
       .filter(([, path]) => !path.endsWith("/")),
   );
 

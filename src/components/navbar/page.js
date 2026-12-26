@@ -49,8 +49,8 @@ const chineseRegionOptions = [
 ];
 
 const standaloneLanguageOptions = [
-  { locale: "jp", countryCode: "jp", country: "Japan", label: "JP" },
-  { locale: "kr", countryCode: "kr", country: "South Korea", label: "KR" },
+  { locale: "ja", countryCode: "jp", country: "Japan", label: "JA" },
+  { locale: "ko", countryCode: "kr", country: "South Korea", label: "KO" },
 ];
 
 const languageRegionGroups = [

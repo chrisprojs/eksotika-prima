@@ -1154,6 +1154,6 @@ export const localeTranslationOverrides = {
   "zh-tw": traditionalChinese,
   "zh-hk": traditionalChinese,
   "zh-mo": traditionalChinese,
-  jp: japanese,
-  kr: korean,
+  ja: japanese,
+  ko: korean,
 };
