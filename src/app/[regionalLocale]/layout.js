@@ -1,9 +1,9 @@
-import { regionalEnglishLocales } from "@/lib/i18n";
+import { regionalRouteLocales } from "@/lib/i18n";
 
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return regionalEnglishLocales.map((regionalLocale) => ({ regionalLocale }));
+  return regionalRouteLocales.map((regionalLocale) => ({ regionalLocale }));
 }
 
 export default function RegionalLocaleLayout({ children }) {

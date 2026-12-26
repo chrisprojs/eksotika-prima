@@ -24,6 +24,7 @@ import {
 } from "@/lib/shippingApi";
 import {
   formatCurrency,
+  getLocaleLanguageTag,
   getLocaleFromPathname,
   getLocalizedPath,
   getTranslations,
@@ -563,7 +564,7 @@ export default function CartPage() {
   }
 
   function formatWeight(weight) {
-    return new Intl.NumberFormat(locale === "id" ? "id-ID" : "en-US", {
+    return new Intl.NumberFormat(getLocaleLanguageTag(locale), {
       maximumFractionDigits: 3,
     }).format(weight);
   }

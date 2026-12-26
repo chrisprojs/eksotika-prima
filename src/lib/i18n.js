@@ -1,5 +1,6 @@
 import { jakartaTimeZone, parseUtcDate } from "@/lib/dateTime";
 import { siteUrl } from "@/lib/site";
+import { localeTranslationOverrides } from "@/lib/localeTranslations";
 
 export const defaultLocale = "id";
 export const englishLocale = "en";
@@ -19,7 +20,20 @@ export const regionalEnglishLocales = [
   "en-pk",
   "en-pg",
 ];
-export const siteLocales = [defaultLocale, englishLocale, ...regionalEnglishLocales];
+export const otherLanguageLocales = [
+  "zh",
+  "zh-tw",
+  "zh-hk",
+  "zh-mo",
+  "zh-sg",
+  "jp",
+  "kr",
+];
+export const regionalRouteLocales = [
+  ...regionalEnglishLocales,
+  ...otherLanguageLocales,
+];
+export const siteLocales = [defaultLocale, englishLocale, ...regionalRouteLocales];
 
 const localeLanguageTags = {
   id: "id-ID",
@@ -37,13 +51,23 @@ const localeLanguageTags = {
   "en-ng": "en-NG",
   "en-pk": "en-PK",
   "en-pg": "en-PG",
+  zh: "zh-CN",
+  "zh-tw": "zh-TW",
+  "zh-hk": "zh-HK",
+  "zh-mo": "zh-MO",
+  "zh-sg": "zh-SG",
+  jp: "ja-JP",
+  kr: "ko-KR",
 };
 
 export function normalizeLocale(locale) {
-  return String(locale || "").toLowerCase() === englishLocale ||
-    regionalEnglishLocales.includes(String(locale || "").toLowerCase())
-    ? englishLocale
-    : defaultLocale;
+  const localeKey = String(locale || "").toLowerCase();
+
+  if (localeKey === defaultLocale) {
+    return defaultLocale;
+  }
+
+  return siteLocales.includes(localeKey) ? englishLocale : defaultLocale;
 }
 
 export function getLocaleFromPathname(pathname = "/") {
@@ -63,6 +87,10 @@ export function getHtmlLanguage(locale = defaultLocale) {
   }
 
   if (regionalEnglishLocales.includes(localeKey)) {
+    return getLocaleLanguageTag(localeKey);
+  }
+
+  if (otherLanguageLocales.includes(localeKey)) {
     return getLocaleLanguageTag(localeKey);
   }
 
@@ -111,14 +139,53 @@ export function getMetadataAlternates(path = "/", locale = defaultLocale) {
 }
 
 export function getRegionalMetadata(metadata, path, locale) {
+  const metadataKey = {
+    "/": "home",
+    "/contact": "contact",
+    "/product": "product",
+    "/news": "news",
+  }[path];
+  const localizedMeta = metadataKey
+    ? getTranslations(locale).meta[metadataKey]
+    : null;
+
   return {
     ...metadata,
+    ...(localizedMeta
+      ? {
+          title: localizedMeta.title,
+          description: localizedMeta.description,
+          ...(localizedMeta.keywords
+            ? { keywords: localizedMeta.keywords }
+            : {}),
+        }
+      : {}),
     ...(metadata.openGraph
       ? {
           openGraph: {
             ...metadata.openGraph,
+            ...(localizedMeta
+              ? {
+                  title: localizedMeta.title,
+                  description:
+                    localizedMeta.openGraphDescription ||
+                    localizedMeta.description,
+                }
+              : {}),
             url: getLocalizedUrl(path, locale),
             locale: getLocaleLanguageTag(locale).replace("-", "_"),
+          },
+        }
+      : {}),
+    ...(metadata.twitter && localizedMeta
+      ? {
+          twitter: {
+            ...metadata.twitter,
+            title: localizedMeta.title,
+            description:
+              localizedMeta.twitterDescription ||
+              localizedMeta.openGraphDescription ||
+              localizedMeta.description,
           },
         }
       : {}),
@@ -128,14 +195,14 @@ export function getRegionalMetadata(metadata, path, locale) {
 
 export function getSiteLocalesForContentLocale(locale) {
   return normalizeLocale(locale) === englishLocale
-    ? [englishLocale, ...regionalEnglishLocales]
+    ? [englishLocale, ...regionalRouteLocales]
     : [defaultLocale];
 }
 
 export function formatCurrency(price, currency = "IDR") {
-  // IDR and JPY are whole-unit currencies; other foreign currencies (e.g. USD)
-  // keep up to two decimals so small converted amounts stay readable.
-  const fractionDigits = currency === "IDR" || currency === "JPY" ? 0 : 2;
+  // IDR, JPY, and KRW are whole-unit currencies; others keep up to two decimals.
+  const fractionDigits =
+    currency === "IDR" || currency === "JPY" || currency === "KRW" ? 0 : 2;
 
   return `${new Intl.NumberFormat("en-US", {
     minimumFractionDigits: 0,
@@ -368,6 +435,10 @@ export const dictionary = {
     },
     shop: {
       heading: "Toko Kami Lainnya",
+      tokopediaPlatform: "Tokopedia & TikTok Shop",
+      shopeePlatform: "Shopee",
+      blibliPlatform: "Blibli",
+      ratingLabel: "Rating",
       tokopediaDetail: "26582 rating - 9990 ulasan",
       shopeeDetail: "35,5RB penilaian",
       blibliDetail: "241 ulasan",
@@ -853,6 +924,10 @@ export const dictionary = {
     },
     shop: {
       heading: "Our Other Stores",
+      tokopediaPlatform: "Tokopedia & TikTok Shop",
+      shopeePlatform: "Shopee",
+      blibliPlatform: "Blibli",
+      ratingLabel: "Rating",
       tokopediaDetail: "26582 ratings - 9990 reviews",
       shopeeDetail: "35.5K ratings",
       blibliDetail: "241 reviews",
@@ -1126,6 +1201,40 @@ export const dictionary = {
   },
 };
 
+function mergeTranslations(base, overrides) {
+  if (Array.isArray(base) && Array.isArray(overrides)) {
+    return base.map((value, index) =>
+      index in overrides ? mergeTranslations(value, overrides[index]) : value
+    );
+  }
+
+  if (
+    base &&
+    overrides &&
+    typeof base === "object" &&
+    typeof overrides === "object" &&
+    !Array.isArray(base) &&
+    !Array.isArray(overrides)
+  ) {
+    return Object.fromEntries(
+      Object.entries(base).map(([key, value]) => [
+        key,
+        key in overrides ? mergeTranslations(value, overrides[key]) : value,
+      ])
+    );
+  }
+
+  return overrides === undefined ? base : overrides;
+}
+
+const localizedDictionaries = Object.fromEntries(
+  Object.entries(localeTranslationOverrides).map(([locale, overrides]) => [
+    locale,
+    mergeTranslations(dictionary.en, overrides),
+  ])
+);
+
 export function getTranslations(locale = defaultLocale) {
-  return dictionary[normalizeLocale(locale)];
+  const localeKey = String(locale || "").toLowerCase();
+  return localizedDictionaries[localeKey] || dictionary[normalizeLocale(locale)];
 }

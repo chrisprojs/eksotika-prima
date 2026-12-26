@@ -135,12 +135,12 @@
   padding: 6px 3px;
 }
 
-.navbar-dropdown-english-heading {
+.navbar-dropdown-region-heading {
   display: flex;
   align-items: center;
 }
 
-.navbar-dropdown-english-heading > .navbar-dropdown-item {
+.navbar-dropdown-region-heading > .navbar-dropdown-item {
   flex: 1;
   min-width: 0;
 }
@@ -169,7 +169,7 @@
   outline-offset: -2px;
 }
 
-.navbar-dropdown-english-options {
+.navbar-dropdown-region-options {
   max-height: 240px;
   margin: 0 0 4px 8px;
   padding: 0 0 0 4px;

@@ -10,7 +10,6 @@ import {
   getHtmlLanguage,
   getLocalizedPath,
   getPathWithoutLocale,
-  normalizeLocale,
   getTranslations,
   regionalEnglishLocales,
 } from "@/lib/i18n";
@@ -41,14 +40,32 @@ const englishRegionOptions = [
     option.locale === "en" || regionalEnglishLocales.includes(option.locale)
 );
 
-function getEnglishFlagUrl(countryCode) {
+const chineseRegionOptions = [
+  { locale: "zh", countryCode: "cn", country: "Mainland China", label: "ZH" },
+  { locale: "zh-tw", countryCode: "tw", country: "Taiwan", label: "ZH-TW" },
+  { locale: "zh-hk", countryCode: "hk", country: "Hong Kong", label: "ZH-HK" },
+  { locale: "zh-mo", countryCode: "mo", country: "Macau", label: "ZH-MO" },
+  { locale: "zh-sg", countryCode: "sg", country: "Singapore", label: "ZH-SG" },
+];
+
+const standaloneLanguageOptions = [
+  { locale: "jp", countryCode: "jp", country: "Japan", label: "JP" },
+  { locale: "kr", countryCode: "kr", country: "South Korea", label: "KR" },
+];
+
+const languageRegionGroups = [
+  { key: "en", locales: englishRegionOptions, ariaLabel: "English regions" },
+  { key: "zh", locales: chineseRegionOptions, ariaLabel: "Chinese regions" },
+];
+
+function getCountryFlagUrl(countryCode) {
   return `https://flagcdn.com/w40/${countryCode}.png`;
 }
 
 function Navbar() {
   const [isClicked, setClicked] = useState(false);
   const [openDropdown, setOpenDropdown] = useState(null);
-  const [isEnglishRegionListOpen, setEnglishRegionListOpen] = useState(false);
+  const [expandedLanguageGroup, setExpandedLanguageGroup] = useState(null);
   const [cartCount, setCartCount] = useState(0);
   const { currency, setCurrency, supportedCurrencies } = useCurrency();
   const router = useRouter();
@@ -56,17 +73,21 @@ function Navbar() {
   const currencyRef = useRef(null);
   const location = usePathname() || "/";
   const locale = getLocaleFromPathname(location);
-  const languageLocale = normalizeLocale(locale);
-  const selectedEnglishRegion = englishRegionOptions.find(
-    (option) => option.locale === locale
-  ) || englishRegionOptions[0];
+  const selectedLocaleOption = [
+    ...englishRegionOptions,
+    ...chineseRegionOptions,
+    ...standaloneLanguageOptions,
+  ].find((option) => option.locale === locale);
+  const activeRegionGroup = languageRegionGroups.find((group) =>
+    group.locales.some((option) => option.locale === locale)
+  );
   const activeLocaleOption =
-    languageLocale === "id"
+    locale === "id"
       ? localeOptions.id
       : {
-          flag: getEnglishFlagUrl(selectedEnglishRegion.countryCode),
-          label: selectedEnglishRegion.label,
-          alt: `${selectedEnglishRegion.country} flag`,
+          flag: getCountryFlagUrl(selectedLocaleOption.countryCode),
+          label: selectedLocaleOption.label,
+          alt: `${selectedLocaleOption.country} flag`,
         };
   const text = getTranslations(locale).nav;
   const cartItemText = getTranslations(locale).cart.itemCount;
@@ -93,7 +114,7 @@ function Navbar() {
   };
   const toggleLanguageDropdown = () => {
     if (openDropdown !== "language") {
-      setEnglishRegionListOpen(languageLocale === "en" && locale !== "en");
+      setExpandedLanguageGroup(activeRegionGroup?.key || null);
     }
     toggleDropdown("language");
   };
@@ -206,71 +227,112 @@ function Navbar() {
                   <span className="navbar-dropdown-label">ID</span>
                 </button>
               </li>
-              <li className="navbar-dropdown-english-group">
-                <div className="navbar-dropdown-english-heading">
+              {languageRegionGroups.map((group) => {
+                const primaryOption = group.locales[0];
+                const isExpanded = expandedLanguageGroup === group.key;
+
+                return (
+                  <li
+                    key={group.key}
+                    className="navbar-dropdown-region-group"
+                  >
+                    <div className="navbar-dropdown-region-heading">
+                      <button
+                        type="button"
+                        className={`navbar-dropdown-item ${locale === primaryOption.locale ? "active" : ""}`}
+                        onClick={() => selectLocale(primaryOption.locale)}
+                        aria-label={primaryOption.country}
+                      >
+                        <Image
+                          src={getCountryFlagUrl(primaryOption.countryCode)}
+                          alt={`${primaryOption.country} flag`}
+                          className="navbar-dropdown-flag"
+                          width={24}
+                          height={18}
+                          unoptimized
+                        />
+                        <span className="navbar-dropdown-label">
+                          {primaryOption.label}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        className="navbar-dropdown-expand"
+                        onClick={() =>
+                          setExpandedLanguageGroup((current) =>
+                            current === group.key ? null : group.key
+                          )
+                        }
+                        aria-label={`Choose ${group.ariaLabel}`}
+                        aria-expanded={isExpanded}
+                      >
+                        <span
+                          className={`navbar-dropdown-caret ${isExpanded ? "expanded" : ""}`}
+                          aria-hidden="true"
+                        />
+                      </button>
+                    </div>
+                    {isExpanded && (
+                      <ul
+                        className="navbar-dropdown-region-options"
+                        role="group"
+                        aria-label={group.ariaLabel}
+                      >
+                        {group.locales.map((option) => (
+                          <li
+                            key={option.locale}
+                            role="option"
+                            aria-selected={locale === option.locale}
+                          >
+                            <button
+                              type="button"
+                              className={`navbar-dropdown-item ${locale === option.locale ? "active" : ""}`}
+                              onClick={() => selectLocale(option.locale)}
+                            >
+                              <Image
+                                src={getCountryFlagUrl(option.countryCode)}
+                                alt={`${option.country} flag`}
+                                className="navbar-dropdown-flag"
+                                width={24}
+                                height={18}
+                                unoptimized
+                              />
+                              <span className="navbar-dropdown-label">
+                                {option.label}
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                );
+              })}
+              {standaloneLanguageOptions.map((option) => (
+                <li
+                  key={option.locale}
+                  role="option"
+                  aria-selected={locale === option.locale}
+                >
                   <button
                     type="button"
-                    className={`navbar-dropdown-item ${locale === "en" ? "active" : ""}`}
-                    onClick={() => selectLocale("en")}
-                    aria-label="English, United States"
+                    className={`navbar-dropdown-item ${locale === option.locale ? "active" : ""}`}
+                    onClick={() => selectLocale(option.locale)}
                   >
                     <Image
-                      src={getEnglishFlagUrl("us")}
-                      alt="United States flag"
+                      src={getCountryFlagUrl(option.countryCode)}
+                      alt={`${option.country} flag`}
                       className="navbar-dropdown-flag"
                       width={24}
                       height={18}
                       unoptimized
                     />
-                    <span className="navbar-dropdown-label">EN</span>
+                    <span className="navbar-dropdown-label">
+                      {option.label}
+                    </span>
                   </button>
-                  <button
-                    type="button"
-                    className="navbar-dropdown-expand"
-                    onClick={() => setEnglishRegionListOpen((open) => !open)}
-                    aria-label="Choose an English region"
-                    aria-expanded={isEnglishRegionListOpen}
-                  >
-                    <span
-                      className={`navbar-dropdown-caret ${isEnglishRegionListOpen ? "expanded" : ""}`}
-                      aria-hidden="true"
-                    />
-                  </button>
-                </div>
-                {isEnglishRegionListOpen && (
-                  <ul
-                    className="navbar-dropdown-english-options"
-                    role="group"
-                    aria-label="English regions"
-                  >
-                    {englishRegionOptions.map((option) => (
-                      <li
-                        key={option.locale}
-                        role="option"
-                        aria-selected={locale === option.locale}
-                      >
-                        <button
-                          type="button"
-                          className={`navbar-dropdown-item ${locale === option.locale ? "active" : ""}`}
-                          onClick={() => selectLocale(option.locale)}
-                        >
-                          <Image
-                            src={getEnglishFlagUrl(option.countryCode)}
-                            alt={`${option.country} flag`}
-                            className="navbar-dropdown-flag"
-                            width={24}
-                            height={18}
-                            unoptimized
-                          />
-                          <span className="navbar-dropdown-label">
-                            {option.label}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </li>
+                </li>
+              ))}
             </ul>
           )}
         </div>

@@ -28,7 +28,7 @@ function ShopSection({ locale = "id" }) {
               />
             </div>
             <h3 className="shop-title">Eksotika Prima TTK</h3>
-            <p className="shop-platform">Tokopedia & Tiktok Shop</p>
+            <p className="shop-platform">{text.tokopediaPlatform}</p>
             <div className="ecommerce-logos">
               <Image 
                 src="/asset/ecommerce/tokopedia-logo.png" 
@@ -46,7 +46,7 @@ function ShopSection({ locale = "id" }) {
               />
             </div>
             <div className="shop-rating">
-              <span className="rating-value">Rating 4.9/5.0</span>
+              <span className="rating-value">{text.ratingLabel} 4.9/5.0</span>
               <span className="rating-detail">{text.tokopediaDetail}</span>
             </div>
           </div>
@@ -68,7 +68,7 @@ function ShopSection({ locale = "id" }) {
               />
             </div>
             <h3 className="shop-title">Rosita Shop</h3>
-            <p className="shop-platform">Shopee</p>
+            <p className="shop-platform">{text.shopeePlatform}</p>
             <div className="ecommerce-logos">
               <Image 
                 src="/asset/ecommerce/shopee-logo.png" 
@@ -79,7 +79,7 @@ function ShopSection({ locale = "id" }) {
               />
             </div>
             <div className="shop-rating">
-              <span className="rating-value">Rating 4.9/5.0</span>
+              <span className="rating-value">{text.ratingLabel} 4.9/5.0</span>
               <span className="rating-detail">{text.shopeeDetail}</span>
             </div>
           </div>
@@ -101,7 +101,7 @@ function ShopSection({ locale = "id" }) {
               />
             </div>
             <h3 className="shop-title">Eksotika Prima</h3>
-            <p className="shop-platform">Blibli</p>
+            <p className="shop-platform">{text.blibliPlatform}</p>
             <div className="ecommerce-logos">
               <Image 
                 src="/asset/ecommerce/blibli-logo.png" 
@@ -112,7 +112,7 @@ function ShopSection({ locale = "id" }) {
               />
             </div>
             <div className="shop-rating">
-              <span className="rating-value">Rating 4.9/5.0</span>
+              <span className="rating-value">{text.ratingLabel} 4.9/5.0</span>
               <span className="rating-detail">{text.blibliDetail}</span>
             </div>
           </div>

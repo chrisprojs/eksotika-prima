@@ -1,4 +1,4 @@
-import { getTranslations, normalizeLocale } from "@/lib/i18n";
+import { getLocaleLanguageTag, getTranslations } from "@/lib/i18n";
 import { siteUrl } from "@/lib/site";
 import { ContactInformation } from "@/data/ContactInformation";
 
@@ -62,8 +62,7 @@ function getWebSiteJsonLd(locale) {
     url: siteUrl,
     name: "Eksotika Prima",
     alternateName: "Eksotika Prima Official Website",
-    inLanguage:
-      normalizeLocale(locale) === "en" ? "en-US" : "id-ID",
+    inLanguage: getLocaleLanguageTag(locale),
     publisher: {
       "@id": `${siteUrl}#organization`,
     },

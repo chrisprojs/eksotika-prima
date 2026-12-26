@@ -11,15 +11,18 @@ export const SUPPORTED_CURRENCIES = [
   "USD",
   "EUR",
   "GBP",
+  "CNY",
+  "JPY",
+  "KRW",
   "AUD",
   "CAD",
   "SGD",
-  "JPY",
-  "CNY",
+  "HKD",
+  "TWD",
+  "MOP",
   "NZD",
   "MYR",
   "INR",
-  "KRW",
   "AED",
   "SAR",
   "ZAR",
@@ -45,13 +48,20 @@ const importCurrencyByLocale = {
   "en-ng": "NGN",
   "en-pk": "PKR",
   "en-pg": "PGK",
+  zh: "CNY",
+  "zh-tw": "TWD",
+  "zh-hk": "HKD",
+  "zh-mo": "MOP",
+  "zh-sg": "SGD",
+  jp: "JPY",
+  kr: "KRW",
 };
 
 // Direct Frankfurter v2 endpoint. Exported so the client provider can fetch it
 // straight from the browser (Frankfurter is a public, CORS-enabled API) without
 // going through an in-app proxy route.
 export const EXCHANGE_RATE_ENDPOINT =
-  "https://api.frankfurter.dev/v2/rates?base=idr&quotes=usd,eur,gbp,sgd,myr,aud,cad,nzd,zar,inr,php,ngn,pkr,pgk,jpy,krw,cny,aed,sar";
+  "https://api.frankfurter.dev/v2/rates?base=idr&quotes=usd,eur,gbp,sgd,myr,aud,cad,nzd,zar,inr,php,ngn,pkr,pgk,jpy,krw,cny,twd,hkd,mop,aed,sar";
 
 // Cache the fetched rate map for an hour so we do not hit the API on every
 // request.
@@ -75,10 +85,11 @@ export function getDefaultCurrencyForLocale(locale = defaultLocale) {
   return getImportCurrency(locale);
 }
 
-// Number of fraction digits a currency should display: IDR and JPY are
-// whole-unit currencies, everything else keeps up to two decimals.
+// Number of fraction digits a currency should display.
 export function getCurrencyFractionDigits(currency) {
-  return currency === "IDR" || currency === "JPY" ? 0 : 2;
+  return currency === "IDR" || currency === "JPY" || currency === "KRW"
+    ? 0
+    : 2;
 }
 
 // Pure, client-safe conversion from an IDR amount using a precomputed rate.

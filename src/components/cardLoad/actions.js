@@ -1,13 +1,13 @@
 "use server";
 
 import { getProductsPage } from "@/lib/productService";
-import { locales, normalizeLocale } from "@/lib/i18n";
+import { normalizeLocale, siteLocales } from "@/lib/i18n";
 import { PRODUCT_PAGE_SIZE } from "./constants";
 
 const MAX_PRODUCT_OFFSET = 100_000;
 
 export async function getMoreProducts(locale, offset) {
-  if (!locales.includes(locale)) {
+  if (!siteLocales.includes(locale)) {
     throw new Error("Unsupported product locale");
   }
 
