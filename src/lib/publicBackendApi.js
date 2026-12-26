@@ -1,5 +1,5 @@
 export const publicBackendBaseUrl = (
-  process.env.NEXT_PUBLIC_BACKEND_API_URL ||
+  process.env.BACKEND_API_URL ||
   "https://eksotika-prima-backend-general.vercel.app"
 ).replace(/\/+$/, "");
 

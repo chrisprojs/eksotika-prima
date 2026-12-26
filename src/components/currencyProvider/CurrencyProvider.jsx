@@ -41,6 +41,17 @@ function readStoredCurrencyForLocale(locale) {
   return stored && SUPPORTED_CURRENCIES.includes(stored) ? stored : null;
 }
 
+function hasUsableRate(rates, currency) {
+  const rate = Number(rates?.[currency]);
+  return Number.isFinite(rate) && rate > 0;
+}
+
+function hasCompleteRateMap(rates) {
+  return SUPPORTED_CURRENCIES.every(
+    (currency) => currency === "IDR" || hasUsableRate(rates, currency)
+  );
+}
+
 function buildContextValue(currency, rates, setCurrency, ratesUnavailable) {
   // The live conversion is always raw IDR x rates[selectedCurrency], where
   // rates is the Frankfurter-backed IDR->X map. A rate is usable only when it
@@ -82,8 +93,8 @@ export function CurrencyProvider({ children }) {
   const [currency, setCurrencyState] = useState(localeDefault);
   const [rates, setRates] = useState(DEFAULT_RATES);
   // Starts false so the server render and the first client paint agree; it only
-  // ever flips to true inside the post-mount fetch effect, keeping the render
-  // hydration-safe. True means a live fetch failed with no fresh cache.
+  // ever changes inside the post-mount fetch effect, keeping the render
+  // hydration-safe. True means the selected currency has no usable rate.
   const [ratesUnavailable, setRatesUnavailable] = useState(false);
 
   // Reselect the active currency whenever the locale changes: use that
@@ -107,9 +118,14 @@ export function CurrencyProvider({ children }) {
 
     let cancelled = false;
 
+    if (hasCompleteRateMap(rates)) {
+      setRatesUnavailable(!hasUsableRate(rates, currency));
+      return;
+    }
+
     const cachedRates = window.localStorage.getItem(RATES_STORAGE_KEY);
     const cachedAt = Number(window.localStorage.getItem(RATES_AT_STORAGE_KEY));
-    let hasFreshCache = false;
+    let hasUsableSelectedRate = hasUsableRate(rates, currency);
 
     if (
       cachedRates &&
@@ -120,20 +136,29 @@ export function CurrencyProvider({ children }) {
         const parsed = JSON.parse(cachedRates);
 
         if (parsed && typeof parsed === "object") {
-          setRates(parsed);
-          hasFreshCache = true;
-          return;
+          const cachedRateMap = { IDR: 1, ...rates, ...parsed };
+          setRates(cachedRateMap);
+          hasUsableSelectedRate = hasUsableRate(cachedRateMap, currency);
+
+          if (hasCompleteRateMap(cachedRateMap)) {
+            setRatesUnavailable(!hasUsableSelectedRate);
+            return;
+          }
+
+          if (hasUsableSelectedRate) {
+            setRatesUnavailable(false);
+          }
         }
       } catch {
         // Ignore malformed cache and fall through to a fresh fetch.
       }
     }
 
-    // Marks live rates as unavailable, but only when there is no fresh cache to
-    // fall back to. This is what the currency-unavailable popup listens to.
+    // Keep a cached selected-currency rate usable if refreshing an incomplete
+    // cache fails; otherwise notify the user that prices remain in IDR.
     function markUnavailable() {
-      if (!cancelled && !hasFreshCache) {
-        setRatesUnavailable(true);
+      if (!cancelled) {
+        setRatesUnavailable(!hasUsableSelectedRate);
       }
     }
 
@@ -157,8 +182,7 @@ export function CurrencyProvider({ children }) {
         }
 
         if (!Number.isFinite(Number(parsed?.USD)) || Number(parsed.USD) <= 0) {
-          // The response did not yield a usable rate map; keep IDR only and
-          // flag unavailability (unless a fresh cache already covered us).
+          // The response did not yield a usable rate map.
           markUnavailable();
           return;
         }
@@ -169,7 +193,8 @@ export function CurrencyProvider({ children }) {
         const nextRates = { IDR: 1, ...parsed };
 
         setRates(nextRates);
-        setRatesUnavailable(false);
+        hasUsableSelectedRate = hasUsableRate(nextRates, currency);
+        setRatesUnavailable(!hasUsableSelectedRate);
         window.localStorage.setItem(
           RATES_STORAGE_KEY,
           JSON.stringify(nextRates)
@@ -179,8 +204,8 @@ export function CurrencyProvider({ children }) {
           String(Date.now())
         );
       } catch {
-        // Network/parse failure: keep IDR only and flag unavailability unless a
-        // fresh cache already covered us.
+        // Network/parse failure: keep available rates and flag a missing
+        // selected currency.
         markUnavailable();
       }
     }
@@ -190,7 +215,7 @@ export function CurrencyProvider({ children }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [currency]);
 
   // Persist the override for the CURRENT locale only, so the choice applies to
   // this language without touching the other language's stored value.

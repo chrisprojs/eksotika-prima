@@ -4,38 +4,90 @@ import { siteUrl } from "@/lib/site";
 export const defaultLocale = "id";
 export const englishLocale = "en";
 export const locales = [defaultLocale, englishLocale];
+export const regionalEnglishLocales = [
+  "en-gb",
+  "en-au",
+  "en-sg",
+  "en-ca",
+  "en-nz",
+  "en-ie",
+  "en-za",
+  "en-my",
+  "en-in",
+  "en-ph",
+  "en-ng",
+  "en-pk",
+  "en-pg",
+];
+export const siteLocales = [defaultLocale, englishLocale, ...regionalEnglishLocales];
+
+const localeLanguageTags = {
+  id: "id-ID",
+  en: "en-US",
+  "en-gb": "en-GB",
+  "en-au": "en-AU",
+  "en-sg": "en-SG",
+  "en-ca": "en-CA",
+  "en-nz": "en-NZ",
+  "en-ie": "en-IE",
+  "en-za": "en-ZA",
+  "en-my": "en-MY",
+  "en-in": "en-IN",
+  "en-ph": "en-PH",
+  "en-ng": "en-NG",
+  "en-pk": "en-PK",
+  "en-pg": "en-PG",
+};
 
 export function normalizeLocale(locale) {
-  return String(locale || "").toLowerCase() === englishLocale
+  return String(locale || "").toLowerCase() === englishLocale ||
+    regionalEnglishLocales.includes(String(locale || "").toLowerCase())
     ? englishLocale
     : defaultLocale;
 }
 
 export function getLocaleFromPathname(pathname = "/") {
-  return pathname === "/en" || pathname.startsWith("/en/")
-    ? englishLocale
-    : defaultLocale;
+  const firstSegment = String(pathname || "/").split("/")[1]?.toLowerCase();
+  return siteLocales.includes(firstSegment) ? firstSegment : defaultLocale;
+}
+
+export function getLocaleLanguageTag(locale = defaultLocale) {
+  return localeLanguageTags[String(locale || "").toLowerCase()] || "id-ID";
+}
+
+export function getHtmlLanguage(locale = defaultLocale) {
+  const localeKey = String(locale || "").toLowerCase();
+
+  if (localeKey === englishLocale) {
+    return "en-US";
+  }
+
+  if (regionalEnglishLocales.includes(localeKey)) {
+    return getLocaleLanguageTag(localeKey);
+  }
+
+  return "id";
 }
 
 export function getPathWithoutLocale(pathname = "/") {
-  if (pathname === "/en") {
-    return "/";
+  const safePath = pathname || "/";
+  const firstSegment = safePath.split("/")[1]?.toLowerCase();
+
+  if (firstSegment && firstSegment !== defaultLocale && siteLocales.includes(firstSegment)) {
+    return safePath.replace(new RegExp(`^/${firstSegment}`), "") || "/";
   }
 
-  if (pathname.startsWith("/en/")) {
-    return pathname.replace(/^\/en/, "") || "/";
-  }
-
-  return pathname || "/";
+  return safePath;
 }
 
 export function getLocalizedPath(path = "/", locale = defaultLocale) {
-  const normalizedLocale = normalizeLocale(locale);
+  const localeKey = String(locale || "").toLowerCase();
+  const routeLocale = siteLocales.includes(localeKey) ? localeKey : normalizeLocale(locale);
   const safePath = path.startsWith("/") ? path : `/${path}`;
   const pathWithoutLocale = getPathWithoutLocale(safePath);
 
-  if (normalizedLocale === englishLocale) {
-    return pathWithoutLocale === "/" ? "/en" : `/en${pathWithoutLocale}`;
+  if (routeLocale !== defaultLocale) {
+    return pathWithoutLocale === "/" ? `/${routeLocale}` : `/${routeLocale}${pathWithoutLocale}`;
   }
 
   return pathWithoutLocale;
@@ -48,12 +100,36 @@ export function getLocalizedUrl(path = "/", locale = defaultLocale) {
 export function getMetadataAlternates(path = "/", locale = defaultLocale) {
   return {
     canonical: getLocalizedUrl(path, locale),
-    languages: {
-      "id-ID": getLocalizedUrl(path, defaultLocale),
-      "en-US": getLocalizedUrl(path, englishLocale),
-      "x-default": getLocalizedUrl(path, defaultLocale),
-    },
+    languages: Object.fromEntries([
+      ...siteLocales.map((siteLocale) => [
+        getLocaleLanguageTag(siteLocale),
+        getLocalizedUrl(path, siteLocale),
+      ]),
+      ["x-default", getLocalizedUrl(path, defaultLocale)],
+    ]),
   };
+}
+
+export function getRegionalMetadata(metadata, path, locale) {
+  return {
+    ...metadata,
+    ...(metadata.openGraph
+      ? {
+          openGraph: {
+            ...metadata.openGraph,
+            url: getLocalizedUrl(path, locale),
+            locale: getLocaleLanguageTag(locale).replace("-", "_"),
+          },
+        }
+      : {}),
+    alternates: getMetadataAlternates(path, locale),
+  };
+}
+
+export function getSiteLocalesForContentLocale(locale) {
+  return normalizeLocale(locale) === englishLocale
+    ? [englishLocale, ...regionalEnglishLocales]
+    : [defaultLocale];
 }
 
 export function formatCurrency(price, currency = "IDR") {
@@ -69,7 +145,7 @@ export function formatCurrency(price, currency = "IDR") {
 
 export function formatLocalizedDate(date, locale = defaultLocale) {
   return new Intl.DateTimeFormat(
-    normalizeLocale(locale) === englishLocale ? "en-US" : "id-ID",
+    getLocaleLanguageTag(locale),
     {
       day: "numeric",
       month: "long",

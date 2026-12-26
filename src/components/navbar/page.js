@@ -7,22 +7,48 @@ import { usePathname, useRouter } from "next/navigation";
 import { ShoppingCart } from "lucide-react";
 import {
   getLocaleFromPathname,
+  getHtmlLanguage,
   getLocalizedPath,
   getPathWithoutLocale,
+  normalizeLocale,
   getTranslations,
-  locales,
+  regionalEnglishLocales,
 } from "@/lib/i18n";
 import { useCurrency } from "@/components/currencyProvider/CurrencyProvider";
 import { CART_UPDATED_EVENT, readCart } from "@/lib/cart";
 
 const localeOptions = {
   id: { flag: "/asset/flags/id.svg", label: "ID", alt: "Bendera Indonesia" },
-  en: { flag: "/asset/flags/gb.svg", label: "EN", alt: "United Kingdom flag" },
 };
+
+const englishRegionOptions = [
+  { locale: "en", countryCode: "us", country: "United States", label: "EN" },
+  { locale: "en-gb", countryCode: "gb", country: "United Kingdom", label: "EN-GB" },
+  { locale: "en-au", countryCode: "au", country: "Australia", label: "EN-AU" },
+  { locale: "en-sg", countryCode: "sg", country: "Singapore", label: "EN-SG" },
+  { locale: "en-ca", countryCode: "ca", country: "Canada", label: "EN-CA" },
+  { locale: "en-nz", countryCode: "nz", country: "New Zealand", label: "EN-NZ" },
+  { locale: "en-ie", countryCode: "ie", country: "Ireland", label: "EN-IE" },
+  { locale: "en-za", countryCode: "za", country: "South Africa", label: "EN-ZA" },
+  { locale: "en-my", countryCode: "my", country: "Malaysia", label: "EN-MY" },
+  { locale: "en-in", countryCode: "in", country: "India", label: "EN-IN" },
+  { locale: "en-ph", countryCode: "ph", country: "Philippines", label: "EN-PH" },
+  { locale: "en-ng", countryCode: "ng", country: "Nigeria", label: "EN-NG" },
+  { locale: "en-pk", countryCode: "pk", country: "Pakistan", label: "EN-PK" },
+  { locale: "en-pg", countryCode: "pg", country: "Papua New Guinea", label: "EN-PG" },
+].filter(
+  (option) =>
+    option.locale === "en" || regionalEnglishLocales.includes(option.locale)
+);
+
+function getEnglishFlagUrl(countryCode) {
+  return `https://flagcdn.com/w40/${countryCode}.png`;
+}
 
 function Navbar() {
   const [isClicked, setClicked] = useState(false);
   const [openDropdown, setOpenDropdown] = useState(null);
+  const [isEnglishRegionListOpen, setEnglishRegionListOpen] = useState(false);
   const [cartCount, setCartCount] = useState(0);
   const { currency, setCurrency, supportedCurrencies } = useCurrency();
   const router = useRouter();
@@ -30,6 +56,18 @@ function Navbar() {
   const currencyRef = useRef(null);
   const location = usePathname() || "/";
   const locale = getLocaleFromPathname(location);
+  const languageLocale = normalizeLocale(locale);
+  const selectedEnglishRegion = englishRegionOptions.find(
+    (option) => option.locale === locale
+  ) || englishRegionOptions[0];
+  const activeLocaleOption =
+    languageLocale === "id"
+      ? localeOptions.id
+      : {
+          flag: getEnglishFlagUrl(selectedEnglishRegion.countryCode),
+          label: selectedEnglishRegion.label,
+          alt: `${selectedEnglishRegion.country} flag`,
+        };
   const text = getTranslations(locale).nav;
   const cartItemText = getTranslations(locale).cart.itemCount;
   const cartLabel =
@@ -53,6 +91,12 @@ function Navbar() {
       router.push(getLocalizedPath(pathWithoutLocale, code));
     }
   };
+  const toggleLanguageDropdown = () => {
+    if (openDropdown !== "language") {
+      setEnglishRegionListOpen(languageLocale === "en" && locale !== "en");
+    }
+    toggleDropdown("language");
+  };
   const selectCurrency = (code) => {
     setOpenDropdown(null);
     if (code !== currency) {
@@ -61,7 +105,7 @@ function Navbar() {
   };
 
   useEffect(() => {
-    document.documentElement.lang = getTranslations(locale).htmlLang;
+    document.documentElement.lang = getHtmlLanguage(locale);
   }, [locale]);
 
   useEffect(() => {
@@ -126,47 +170,107 @@ function Navbar() {
           <button
             type="button"
             className="navbar-dropdown-toggle"
-            onClick={() => toggleDropdown("language")}
+            onClick={toggleLanguageDropdown}
             aria-haspopup="listbox"
             aria-expanded={openDropdown === "language"}
             aria-label={text.languageLabel}
           >
             <Image
-              src={localeOptions[locale].flag}
-              alt={localeOptions[locale].alt}
+              src={activeLocaleOption.flag}
+              alt={activeLocaleOption.alt}
               className="navbar-dropdown-flag"
               width={24}
               height={18}
               unoptimized
             />
-            <span className="navbar-dropdown-label">{localeOptions[locale].label}</span>
+            <span className="navbar-dropdown-label">{activeLocaleOption.label}</span>
             <span className="navbar-dropdown-caret" aria-hidden="true" />
           </button>
 
           {openDropdown === "language" && (
             <ul className="navbar-dropdown-list" role="listbox">
-              {locales.map((code) => {
-                const option = localeOptions[code];
-                return (
-                  <li key={code} role="option" aria-selected={code === locale}>
-                    <button
-                      type="button"
-                      className={`navbar-dropdown-item ${code === locale ? "active" : ""}`}
-                      onClick={() => selectLocale(code)}
-                    >
-                      <Image
-                        src={option.flag}
-                        alt={option.alt}
-                        className="navbar-dropdown-flag"
-                        width={24}
-                        height={18}
-                        unoptimized
-                      />
-                      <span className="navbar-dropdown-label">{option.label}</span>
-                    </button>
-                  </li>
-                );
-              })}
+              <li role="option" aria-selected={locale === "id"}>
+                <button
+                  type="button"
+                  className={`navbar-dropdown-item ${locale === "id" ? "active" : ""}`}
+                  onClick={() => selectLocale("id")}
+                >
+                  <Image
+                    src={localeOptions.id.flag}
+                    alt={localeOptions.id.alt}
+                    className="navbar-dropdown-flag"
+                    width={24}
+                    height={18}
+                    unoptimized
+                  />
+                  <span className="navbar-dropdown-label">ID</span>
+                </button>
+              </li>
+              <li className="navbar-dropdown-english-group">
+                <div className="navbar-dropdown-english-heading">
+                  <button
+                    type="button"
+                    className={`navbar-dropdown-item ${locale === "en" ? "active" : ""}`}
+                    onClick={() => selectLocale("en")}
+                    aria-label="English, United States"
+                  >
+                    <Image
+                      src={getEnglishFlagUrl("us")}
+                      alt="United States flag"
+                      className="navbar-dropdown-flag"
+                      width={24}
+                      height={18}
+                      unoptimized
+                    />
+                    <span className="navbar-dropdown-label">EN</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="navbar-dropdown-expand"
+                    onClick={() => setEnglishRegionListOpen((open) => !open)}
+                    aria-label="Choose an English region"
+                    aria-expanded={isEnglishRegionListOpen}
+                  >
+                    <span
+                      className={`navbar-dropdown-caret ${isEnglishRegionListOpen ? "expanded" : ""}`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                </div>
+                {isEnglishRegionListOpen && (
+                  <ul
+                    className="navbar-dropdown-english-options"
+                    role="group"
+                    aria-label="English regions"
+                  >
+                    {englishRegionOptions.map((option) => (
+                      <li
+                        key={option.locale}
+                        role="option"
+                        aria-selected={locale === option.locale}
+                      >
+                        <button
+                          type="button"
+                          className={`navbar-dropdown-item ${locale === option.locale ? "active" : ""}`}
+                          onClick={() => selectLocale(option.locale)}
+                        >
+                          <Image
+                            src={getEnglishFlagUrl(option.countryCode)}
+                            alt={`${option.country} flag`}
+                            className="navbar-dropdown-flag"
+                            width={24}
+                            height={18}
+                            unoptimized
+                          />
+                          <span className="navbar-dropdown-label">
+                            {option.label}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
             </ul>
           )}
         </div>
@@ -185,7 +289,10 @@ function Navbar() {
           </button>
 
           {openDropdown === "currency" && (
-            <ul className="navbar-dropdown-list" role="listbox">
+            <ul
+              className="navbar-dropdown-list navbar-dropdown-currency-list"
+              role="listbox"
+            >
               {supportedCurrencies.map((code) => (
                 <li key={code} role="option" aria-selected={code === currency}>
                   <button
