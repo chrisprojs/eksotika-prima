@@ -1,41 +1,128 @@
 import { jakartaTimeZone, parseUtcDate } from "@/lib/dateTime";
 import { siteUrl } from "@/lib/site";
+import { localeTranslationOverrides } from "@/lib/localeTranslations";
 
 export const defaultLocale = "id";
 export const englishLocale = "en";
 export const locales = [defaultLocale, englishLocale];
+export const regionalEnglishLocales = [
+  "en-gb",
+  "en-au",
+  "en-sg",
+  "en-ca",
+  "en-nz",
+  "en-ie",
+  "en-za",
+  "en-my",
+  "en-in",
+  "en-ph",
+  "en-ng",
+  "en-pk",
+  "en-pg",
+];
+export const otherLanguageLocales = [
+  "zh",
+  "zh-tw",
+  "zh-hk",
+  "zh-mo",
+  "zh-sg",
+  "ja",
+  "ko",
+];
+export const regionalRouteLocales = [
+  ...regionalEnglishLocales,
+  ...otherLanguageLocales,
+];
+export const siteLocales = [defaultLocale, englishLocale, ...regionalRouteLocales];
+export const backendContentLocales = [
+  defaultLocale,
+  englishLocale,
+  "zh",
+  "ja",
+  "ko",
+];
+
+const localeLanguageTags = {
+  id: "id-ID",
+  en: "en-US",
+  "en-gb": "en-GB",
+  "en-au": "en-AU",
+  "en-sg": "en-SG",
+  "en-ca": "en-CA",
+  "en-nz": "en-NZ",
+  "en-ie": "en-IE",
+  "en-za": "en-ZA",
+  "en-my": "en-MY",
+  "en-in": "en-IN",
+  "en-ph": "en-PH",
+  "en-ng": "en-NG",
+  "en-pk": "en-PK",
+  "en-pg": "en-PG",
+  zh: "zh-CN",
+  "zh-tw": "zh-TW",
+  "zh-hk": "zh-HK",
+  "zh-mo": "zh-MO",
+  "zh-sg": "zh-SG",
+  ja: "ja-JP",
+  ko: "ko-KR",
+};
 
 export function normalizeLocale(locale) {
-  return String(locale || "").toLowerCase() === englishLocale
-    ? englishLocale
-    : defaultLocale;
+  const localeKey = String(locale || "").toLowerCase();
+
+  if (localeKey === defaultLocale) {
+    return defaultLocale;
+  }
+
+  return siteLocales.includes(localeKey) ? englishLocale : defaultLocale;
 }
 
 export function getLocaleFromPathname(pathname = "/") {
-  return pathname === "/en" || pathname.startsWith("/en/")
-    ? englishLocale
-    : defaultLocale;
+  const firstSegment = String(pathname || "/").split("/")[1]?.toLowerCase();
+  return siteLocales.includes(firstSegment) ? firstSegment : defaultLocale;
+}
+
+export function getLocaleLanguageTag(locale = defaultLocale) {
+  return localeLanguageTags[String(locale || "").toLowerCase()] || "id-ID";
+}
+
+export function getHtmlLanguage(locale = defaultLocale) {
+  const localeKey = String(locale || "").toLowerCase();
+
+  if (localeKey === englishLocale) {
+    return "en-US";
+  }
+
+  if (regionalEnglishLocales.includes(localeKey)) {
+    return getLocaleLanguageTag(localeKey);
+  }
+
+  if (otherLanguageLocales.includes(localeKey)) {
+    return getLocaleLanguageTag(localeKey);
+  }
+
+  return "id";
 }
 
 export function getPathWithoutLocale(pathname = "/") {
-  if (pathname === "/en") {
-    return "/";
+  const safePath = pathname || "/";
+  const firstSegment = safePath.split("/")[1]?.toLowerCase();
+
+  if (firstSegment && firstSegment !== defaultLocale && siteLocales.includes(firstSegment)) {
+    return safePath.replace(new RegExp(`^/${firstSegment}`), "") || "/";
   }
 
-  if (pathname.startsWith("/en/")) {
-    return pathname.replace(/^\/en/, "") || "/";
-  }
-
-  return pathname || "/";
+  return safePath;
 }
 
 export function getLocalizedPath(path = "/", locale = defaultLocale) {
-  const normalizedLocale = normalizeLocale(locale);
+  const localeKey = String(locale || "").toLowerCase();
+  const routeLocale = siteLocales.includes(localeKey) ? localeKey : normalizeLocale(locale);
   const safePath = path.startsWith("/") ? path : `/${path}`;
   const pathWithoutLocale = getPathWithoutLocale(safePath);
 
-  if (normalizedLocale === englishLocale) {
-    return pathWithoutLocale === "/" ? "/en" : `/en${pathWithoutLocale}`;
+  if (routeLocale !== defaultLocale) {
+    return pathWithoutLocale === "/" ? `/${routeLocale}` : `/${routeLocale}${pathWithoutLocale}`;
   }
 
   return pathWithoutLocale;
@@ -48,18 +135,109 @@ export function getLocalizedUrl(path = "/", locale = defaultLocale) {
 export function getMetadataAlternates(path = "/", locale = defaultLocale) {
   return {
     canonical: getLocalizedUrl(path, locale),
-    languages: {
-      "id-ID": getLocalizedUrl(path, defaultLocale),
-      "en-US": getLocalizedUrl(path, englishLocale),
-      "x-default": getLocalizedUrl(path, defaultLocale),
-    },
+    languages: Object.fromEntries([
+      ...siteLocales.map((siteLocale) => [
+        getLocaleLanguageTag(siteLocale),
+        getLocalizedUrl(path, siteLocale),
+      ]),
+      ["x-default", getLocalizedUrl(path, defaultLocale)],
+    ]),
   };
 }
 
+export function getRegionalMetadata(metadata, path, locale) {
+  const metadataKey = {
+    "/": "home",
+    "/contact": "contact",
+    "/product": "product",
+    "/news": "news",
+  }[path];
+  const localizedMeta = metadataKey
+    ? getTranslations(locale).meta[metadataKey]
+    : null;
+
+  return {
+    ...metadata,
+    ...(localizedMeta
+      ? {
+          title: localizedMeta.title,
+          description: localizedMeta.description,
+          ...(localizedMeta.keywords
+            ? { keywords: localizedMeta.keywords }
+            : {}),
+        }
+      : {}),
+    ...(metadata.openGraph
+      ? {
+          openGraph: {
+            ...metadata.openGraph,
+            ...(localizedMeta
+              ? {
+                  title: localizedMeta.title,
+                  description:
+                    localizedMeta.openGraphDescription ||
+                    localizedMeta.description,
+                }
+              : {}),
+            url: getLocalizedUrl(path, locale),
+            locale: getLocaleLanguageTag(locale).replace("-", "_"),
+          },
+        }
+      : {}),
+    ...(metadata.twitter && localizedMeta
+      ? {
+          twitter: {
+            ...metadata.twitter,
+            title: localizedMeta.title,
+            description:
+              localizedMeta.twitterDescription ||
+              localizedMeta.openGraphDescription ||
+              localizedMeta.description,
+          },
+        }
+      : {}),
+    alternates: getMetadataAlternates(path, locale),
+  };
+}
+
+export function getSiteLocalesForContentLocale(locale) {
+  const localeKey = String(locale || "").toLowerCase();
+  if (localeKey === englishLocale || regionalEnglishLocales.includes(localeKey)) {
+    return [englishLocale, ...regionalEnglishLocales];
+  }
+  if (localeKey === "zh") {
+    return ["zh", "zh-tw", "zh-hk", "zh-mo", "zh-sg"];
+  }
+  if (localeKey === "ja") {
+    return ["ja"];
+  }
+  if (localeKey === "ko") {
+    return ["ko"];
+  }
+  return [defaultLocale];
+}
+
+export function getContentLocaleForSiteLocale(locale) {
+  const localeKey = String(locale || "").toLowerCase();
+  if (localeKey === englishLocale || regionalEnglishLocales.includes(localeKey)) {
+    return englishLocale;
+  }
+  if (["zh", "zh-tw", "zh-hk", "zh-mo", "zh-sg"].includes(localeKey)) {
+    return "zh";
+  }
+  if (localeKey === "ja") {
+    return "ja";
+  }
+  if (localeKey === "ko") {
+    return "ko";
+  }
+  return defaultLocale;
+}
+
 export function formatCurrency(price, currency = "IDR") {
-  // IDR and JPY are whole-unit currencies; other foreign currencies (e.g. USD)
-  // keep up to two decimals so small converted amounts stay readable.
-  const fractionDigits = currency === "IDR" || currency === "JPY" ? 0 : 2;
+  // IDR, JPY, and KRW are whole-unit currencies; others keep up to two decimals.
+  const fractionDigits =
+    currency === "IDR" || currency === "JPY" || currency === "KRW" ? 0 : 2;
 
   return `${new Intl.NumberFormat("en-US", {
     minimumFractionDigits: 0,
@@ -69,7 +247,7 @@ export function formatCurrency(price, currency = "IDR") {
 
 export function formatLocalizedDate(date, locale = defaultLocale) {
   return new Intl.DateTimeFormat(
-    normalizeLocale(locale) === englishLocale ? "en-US" : "id-ID",
+    getLocaleLanguageTag(locale),
     {
       day: "numeric",
       month: "long",
@@ -292,6 +470,10 @@ export const dictionary = {
     },
     shop: {
       heading: "Toko Kami Lainnya",
+      tokopediaPlatform: "Tokopedia & TikTok Shop",
+      shopeePlatform: "Shopee",
+      blibliPlatform: "Blibli",
+      ratingLabel: "Rating",
       tokopediaDetail: "26582 rating - 9990 ulasan",
       shopeeDetail: "35,5RB penilaian",
       blibliDetail: "241 ulasan",
@@ -777,6 +959,10 @@ export const dictionary = {
     },
     shop: {
       heading: "Our Other Stores",
+      tokopediaPlatform: "Tokopedia & TikTok Shop",
+      shopeePlatform: "Shopee",
+      blibliPlatform: "Blibli",
+      ratingLabel: "Rating",
       tokopediaDetail: "26582 ratings - 9990 reviews",
       shopeeDetail: "35.5K ratings",
       blibliDetail: "241 reviews",
@@ -1050,6 +1236,40 @@ export const dictionary = {
   },
 };
 
+function mergeTranslations(base, overrides) {
+  if (Array.isArray(base) && Array.isArray(overrides)) {
+    return base.map((value, index) =>
+      index in overrides ? mergeTranslations(value, overrides[index]) : value
+    );
+  }
+
+  if (
+    base &&
+    overrides &&
+    typeof base === "object" &&
+    typeof overrides === "object" &&
+    !Array.isArray(base) &&
+    !Array.isArray(overrides)
+  ) {
+    return Object.fromEntries(
+      Object.entries(base).map(([key, value]) => [
+        key,
+        key in overrides ? mergeTranslations(value, overrides[key]) : value,
+      ])
+    );
+  }
+
+  return overrides === undefined ? base : overrides;
+}
+
+const localizedDictionaries = Object.fromEntries(
+  Object.entries(localeTranslationOverrides).map(([locale, overrides]) => [
+    locale,
+    mergeTranslations(dictionary.en, overrides),
+  ])
+);
+
 export function getTranslations(locale = defaultLocale) {
-  return dictionary[normalizeLocale(locale)];
+  const localeKey = String(locale || "").toLowerCase();
+  return localizedDictionaries[localeKey] || dictionary[normalizeLocale(locale)];
 }

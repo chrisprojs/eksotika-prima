@@ -11,26 +11,57 @@ export const SUPPORTED_CURRENCIES = [
   "USD",
   "EUR",
   "GBP",
-  "SGD",
-  "MYR",
-  "AUD",
+  "CNY",
   "JPY",
   "KRW",
-  "CNY",
+  "AUD",
+  "CAD",
+  "SGD",
+  "HKD",
+  "TWD",
+  "MOP",
+  "NZD",
+  "MYR",
+  "INR",
   "AED",
-  "SAR"
+  "SAR",
+  "ZAR",
+  "PHP",
+  "PKR",
+  "NGN",
+  "PGK",
 ];
 
 const importCurrencyByLocale = {
   [defaultLocale]: "IDR",
   [englishLocale]: "USD",
+  "en-gb": "GBP",
+  "en-au": "AUD",
+  "en-sg": "SGD",
+  "en-ca": "CAD",
+  "en-nz": "NZD",
+  "en-ie": "EUR",
+  "en-za": "ZAR",
+  "en-my": "MYR",
+  "en-in": "INR",
+  "en-ph": "PHP",
+  "en-ng": "NGN",
+  "en-pk": "PKR",
+  "en-pg": "PGK",
+  zh: "CNY",
+  "zh-tw": "TWD",
+  "zh-hk": "HKD",
+  "zh-mo": "MOP",
+  "zh-sg": "SGD",
+  ja: "JPY",
+  ko: "KRW",
 };
 
 // Direct Frankfurter v2 endpoint. Exported so the client provider can fetch it
 // straight from the browser (Frankfurter is a public, CORS-enabled API) without
 // going through an in-app proxy route.
 export const EXCHANGE_RATE_ENDPOINT =
-  "https://api.frankfurter.dev/v2/rates?base=idr&quotes=usd,eur,gbp,sgd,myr,aud,jpy,krw,cny,aed,sar";
+  "https://api.frankfurter.dev/v2/rates?base=idr&quotes=usd,eur,gbp,sgd,myr,aud,cad,nzd,zar,inr,php,ngn,pkr,pgk,jpy,krw,cny,twd,hkd,mop,aed,sar";
 
 // Cache the fetched rate map for an hour so we do not hit the API on every
 // request.
@@ -41,19 +72,24 @@ let cachedRatesTimestamp = 0;
 let inFlightRatesRequest = null;
 
 export function getImportCurrency(locale = defaultLocale) {
-  return importCurrencyByLocale[normalizeLocale(locale)] || baseCurrency;
+  const localeKey = String(locale || "").toLowerCase();
+  return (
+    importCurrencyByLocale[localeKey] ||
+    importCurrencyByLocale[normalizeLocale(locale)] ||
+    baseCurrency
+  );
 }
 
-// Returns the default import currency for a locale (id -> IDR, en -> USD),
-// reusing the same locale map as getImportCurrency.
+// Returns the default import currency for a locale, reusing the locale map.
 export function getDefaultCurrencyForLocale(locale = defaultLocale) {
-  return importCurrencyByLocale[normalizeLocale(locale)] || baseCurrency;
+  return getImportCurrency(locale);
 }
 
-// Number of fraction digits a currency should display: IDR and JPY are
-// whole-unit currencies, everything else keeps up to two decimals.
+// Number of fraction digits a currency should display.
 export function getCurrencyFractionDigits(currency) {
-  return currency === "IDR" || currency === "JPY" ? 0 : 2;
+  return currency === "IDR" || currency === "JPY" || currency === "KRW"
+    ? 0
+    : 2;
 }
 
 // Pure, client-safe conversion from an IDR amount using a precomputed rate.
@@ -171,17 +207,18 @@ export async function getIdrToUsdRate() {
 }
 
 // Returns the multiplier that converts an IDR amount into the import currency
-// for the given locale. For IDR this is 1 (no conversion). For a USD locale
-// with no live USD rate, this is also 1 (no conversion) so the amount stays in
-// IDR instead of being multiplied by a guessed number.
+// for the given locale. With no live rate, the amount remains unconverted.
 export async function getImportConversionRate(locale = defaultLocale) {
-  if (getImportCurrency(locale) !== "USD") {
+  const currency = getImportCurrency(locale);
+
+  if (currency === baseCurrency) {
     return 1;
   }
 
-  const usd = await getIdrToUsdRate();
+  const rates = await getIdrRateMap();
+  const rate = Number(rates?.[currency]);
 
-  return Number.isFinite(usd) && usd > 0 ? usd : 1;
+  return Number.isFinite(rate) && rate > 0 ? rate : 1;
 }
 
 function convertAmount(amount, rate) {

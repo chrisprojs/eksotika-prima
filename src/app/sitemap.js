@@ -1,19 +1,19 @@
 import { getSitemapNewsList } from "@/lib/newsService";
 import { getSitemapProducts } from "@/lib/productService";
-import { getLocalizedUrl, locales } from "@/lib/i18n";
-import { getProductSupportedLocales } from "@/lib/dbLocalization";
+import {
+  getContentLocaleForSiteLocale,
+  getLocaleLanguageTag,
+  getLocalizedUrl,
+  getSiteLocalesForContentLocale,
+  siteLocales,
+} from "@/lib/i18n";
 import { connection } from "next/server";
-
-const localeLanguageMap = {
-  id: "id-ID",
-  en: "en-US",
-};
 
 function alternatesForLocalizedPaths(localizedPaths) {
   return {
     languages: Object.fromEntries(
       Object.entries(localizedPaths).map(([locale, path]) => [
-        localeLanguageMap[locale],
+        getLocaleLanguageTag(locale),
         getLocalizedUrl(path, locale),
       ])
     ),
@@ -22,14 +22,14 @@ function alternatesForLocalizedPaths(localizedPaths) {
 
 function sitemapAlternates(path) {
   const localizedPaths = Object.fromEntries(
-    locales.map((locale) => [locale, path])
+    siteLocales.map((locale) => [locale, path])
   );
 
   return alternatesForLocalizedPaths(localizedPaths);
 }
 
 function localizedSitemapEntries(path, options = {}) {
-  return locales.map((locale) => ({
+  return siteLocales.map((locale) => ({
     url: getLocalizedUrl(path, locale),
     ...options,
     alternates: sitemapAlternates(path),
@@ -37,7 +37,9 @@ function localizedSitemapEntries(path, options = {}) {
 }
 
 function localizedProductSitemapEntries(product) {
-  const supportedLocales = getProductSupportedLocales(product);
+  const supportedLocales = (product.supportedLocales || []).flatMap(
+    getSiteLocalesForContentLocale
+  );
   const localizedPaths = Object.fromEntries(
     supportedLocales.map((locale) => [locale, `/product/${product.productId}`])
   );
@@ -51,10 +53,18 @@ function localizedProductSitemapEntries(product) {
 }
 
 function localizedNewsSitemapEntries(news) {
-  const supportedLocales = news.supportedLocales || [];
+  const supportedLocales = (news.supportedLocales || []).flatMap(
+    getSiteLocalesForContentLocale
+  );
   const localizedPaths = Object.fromEntries(
     supportedLocales
-      .map((locale) => [locale, `/news/${news.localized?.[locale]?.slug || ""}`])
+      .map((locale) => {
+        const contentLocale = getContentLocaleForSiteLocale(locale);
+        return [
+          locale,
+          `/news/${news.localized?.[contentLocale]?.slug || news.localized?.en?.slug || ""}`,
+        ];
+      })
       .filter(([, path]) => !path.endsWith("/")),
   );
 
