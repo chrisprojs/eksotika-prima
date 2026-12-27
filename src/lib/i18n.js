@@ -1,71 +1,38 @@
 import { jakartaTimeZone, parseUtcDate } from "@/lib/dateTime";
 import { siteUrl } from "@/lib/site";
 import { localeTranslationOverrides } from "@/lib/localeTranslations";
+import {
+  getCurrencyFractionDigits,
+  languageRegionGroups,
+  localeLanguageTags,
+  otherLanguageLocales,
+  regionalEnglishLocales,
+  regionalRouteLocales,
+  siteLocales,
+  standaloneLanguageOptions,
+} from "@/lib/localeConfig";
 
 export const defaultLocale = "id";
 export const englishLocale = "en";
 export const locales = [defaultLocale, englishLocale];
-export const regionalEnglishLocales = [
-  "en-gb",
-  "en-au",
-  "en-sg",
-  "en-ca",
-  "en-nz",
-  "en-ie",
-  "en-za",
-  "en-my",
-  "en-in",
-  "en-ph",
-  "en-ng",
-  "en-pk",
-  "en-pg",
-];
-export const otherLanguageLocales = [
-  "zh",
-  "zh-tw",
-  "zh-hk",
-  "zh-mo",
-  "zh-sg",
-  "ja",
-  "ko",
-];
-export const regionalRouteLocales = [
-  ...regionalEnglishLocales,
-  ...otherLanguageLocales,
-];
-export const siteLocales = [defaultLocale, englishLocale, ...regionalRouteLocales];
+export {
+  otherLanguageLocales,
+  regionalEnglishLocales,
+  regionalRouteLocales,
+  siteLocales,
+};
 export const backendContentLocales = [
   defaultLocale,
   englishLocale,
   "zh",
   "ja",
   "ko",
+  "ar",
+  "de",
+  "fr",
+  "es",
+  "pt",
 ];
-
-const localeLanguageTags = {
-  id: "id-ID",
-  en: "en-US",
-  "en-gb": "en-GB",
-  "en-au": "en-AU",
-  "en-sg": "en-SG",
-  "en-ca": "en-CA",
-  "en-nz": "en-NZ",
-  "en-ie": "en-IE",
-  "en-za": "en-ZA",
-  "en-my": "en-MY",
-  "en-in": "en-IN",
-  "en-ph": "en-PH",
-  "en-ng": "en-NG",
-  "en-pk": "en-PK",
-  "en-pg": "en-PG",
-  zh: "zh-CN",
-  "zh-tw": "zh-TW",
-  "zh-hk": "zh-HK",
-  "zh-mo": "zh-MO",
-  "zh-sg": "zh-SG",
-  ja: "ja-JP",
-  ko: "ko-KR",
-};
 
 export function normalizeLocale(locale) {
   const localeKey = String(locale || "").toLowerCase();
@@ -89,19 +56,7 @@ export function getLocaleLanguageTag(locale = defaultLocale) {
 export function getHtmlLanguage(locale = defaultLocale) {
   const localeKey = String(locale || "").toLowerCase();
 
-  if (localeKey === englishLocale) {
-    return "en-US";
-  }
-
-  if (regionalEnglishLocales.includes(localeKey)) {
-    return getLocaleLanguageTag(localeKey);
-  }
-
-  if (otherLanguageLocales.includes(localeKey)) {
-    return getLocaleLanguageTag(localeKey);
-  }
-
-  return "id";
+  return localeKey === defaultLocale ? "id" : getLocaleLanguageTag(localeKey);
 }
 
 export function getPathWithoutLocale(pathname = "/") {
@@ -202,42 +157,36 @@ export function getRegionalMetadata(metadata, path, locale) {
 
 export function getSiteLocalesForContentLocale(locale) {
   const localeKey = String(locale || "").toLowerCase();
-  if (localeKey === englishLocale || regionalEnglishLocales.includes(localeKey)) {
-    return [englishLocale, ...regionalEnglishLocales];
+  const languageGroup = languageRegionGroups.find(
+    (group) =>
+      group.key === localeKey ||
+      group.locales.some((entry) => entry.locale === localeKey)
+  );
+  if (languageGroup) {
+    return languageGroup.locales.map(({ locale: siteLocale }) => siteLocale);
   }
-  if (localeKey === "zh") {
-    return ["zh", "zh-tw", "zh-hk", "zh-mo", "zh-sg"];
-  }
-  if (localeKey === "ja") {
-    return ["ja"];
-  }
-  if (localeKey === "ko") {
-    return ["ko"];
+  if (standaloneLanguageOptions.some((entry) => entry.locale === localeKey)) {
+    return [localeKey];
   }
   return [defaultLocale];
 }
 
 export function getContentLocaleForSiteLocale(locale) {
   const localeKey = String(locale || "").toLowerCase();
-  if (localeKey === englishLocale || regionalEnglishLocales.includes(localeKey)) {
-    return englishLocale;
+  const languageGroup = languageRegionGroups.find((group) =>
+    group.locales.some((entry) => entry.locale === localeKey)
+  );
+  if (languageGroup) {
+    return languageGroup.key;
   }
-  if (["zh", "zh-tw", "zh-hk", "zh-mo", "zh-sg"].includes(localeKey)) {
-    return "zh";
-  }
-  if (localeKey === "ja") {
-    return "ja";
-  }
-  if (localeKey === "ko") {
-    return "ko";
+  if (standaloneLanguageOptions.some((entry) => entry.locale === localeKey)) {
+    return localeKey;
   }
   return defaultLocale;
 }
 
 export function formatCurrency(price, currency = "IDR") {
-  // IDR, JPY, and KRW are whole-unit currencies; others keep up to two decimals.
-  const fractionDigits =
-    currency === "IDR" || currency === "JPY" || currency === "KRW" ? 0 : 2;
+  const fractionDigits = getCurrencyFractionDigits(currency);
 
   return `${new Intl.NumberFormat("en-US", {
     minimumFractionDigits: 0,

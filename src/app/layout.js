@@ -4,6 +4,8 @@ import "./globals.css";
 import Navbar from "@/components/navbar/page";
 import { CurrencyProvider } from "@/components/currencyProvider/CurrencyProvider";
 import CurrencyNotice from "@/components/currencyNotice/CurrencyNotice";
+import { headers } from "next/headers";
+import { defaultLocale, getHtmlLanguage } from "@/lib/i18n";
 
 export const metadata = {
   authors: [{ name: "Eksotika Prima" }],
@@ -23,9 +25,11 @@ export const metadata = {
   },
 };
 
-export default function RootLayout({ children }) {
+export default async function RootLayout({ children }) {
+  const locale = (await headers()).get("x-site-locale") || defaultLocale;
+
   return (
-    <html lang="id" suppressHydrationWarning>
+    <html lang={getHtmlLanguage(locale)} suppressHydrationWarning>
       <body>
         <div className="app-container">
           <CurrencyProvider>

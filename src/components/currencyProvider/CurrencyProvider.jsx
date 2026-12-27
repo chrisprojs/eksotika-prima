@@ -70,13 +70,20 @@ function buildContextValue(currency, rates, setCurrency, ratesUnavailable) {
     supportedCurrencies: SUPPORTED_CURRENCIES,
     convertImport(amountIdr) {
       // No usable rate => no conversion: return the raw IDR amount.
-      return convertFromIdr(amountIdr, hasRate ? rates[currency] : 1);
+      return convertFromIdr(
+        amountIdr,
+        hasRate ? rates[currency] : 1,
+        hasRate ? currency : "IDR"
+      );
     },
     formatImport(amountIdr) {
       // No usable rate => format the raw IDR amount with an IDR label so the
       // number and the label always agree.
       return hasRate
-        ? formatCurrency(convertFromIdr(amountIdr, rates[currency]), currency)
+        ? formatCurrency(
+            convertFromIdr(amountIdr, rates[currency], currency),
+            currency
+          )
         : formatCurrency(amountIdr, "IDR");
     },
   };
