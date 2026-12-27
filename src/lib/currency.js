@@ -1,4 +1,8 @@
-import { defaultLocale, englishLocale, normalizeLocale } from "@/lib/i18n";
+import { defaultLocale, normalizeLocale } from "@/lib/i18n";
+import {
+  getCurrencyFractionDigits,
+  localeCurrencies,
+} from "@/lib/localeConfig";
 
 // Local price is always IDR, regardless of locale. Import price currency is
 // mapped per localization language: Bahasa (id) -> IDR, English (en) -> USD.
@@ -30,38 +34,43 @@ export const SUPPORTED_CURRENCIES = [
   "PKR",
   "NGN",
   "PGK",
+  "AOA",
+  "ARS",
+  "BHD",
+  "BOB",
+  "BRL",
+  "CHF",
+  "CLP",
+  "COP",
+  "CRC",
+  "CUP",
+  "CVE",
+  "DOP",
+  "EGP",
+  "GTQ",
+  "HNL",
+  "KWD",
+  "MAD",
+  "MXN",
+  "MZN",
+  "NIO",
+  "OMR",
+  "PAB",
+  "PEN",
+  "PYG",
+  "QAR",
+  "STN",
+  "UYU",
+  "VES",
+  "XAF",
+  "XOF",
 ];
-
-const importCurrencyByLocale = {
-  [defaultLocale]: "IDR",
-  [englishLocale]: "USD",
-  "en-gb": "GBP",
-  "en-au": "AUD",
-  "en-sg": "SGD",
-  "en-ca": "CAD",
-  "en-nz": "NZD",
-  "en-ie": "EUR",
-  "en-za": "ZAR",
-  "en-my": "MYR",
-  "en-in": "INR",
-  "en-ph": "PHP",
-  "en-ng": "NGN",
-  "en-pk": "PKR",
-  "en-pg": "PGK",
-  zh: "CNY",
-  "zh-tw": "TWD",
-  "zh-hk": "HKD",
-  "zh-mo": "MOP",
-  "zh-sg": "SGD",
-  ja: "JPY",
-  ko: "KRW",
-};
 
 // Direct Frankfurter v2 endpoint. Exported so the client provider can fetch it
 // straight from the browser (Frankfurter is a public, CORS-enabled API) without
 // going through an in-app proxy route.
 export const EXCHANGE_RATE_ENDPOINT =
-  "https://api.frankfurter.dev/v2/rates?base=idr&quotes=usd,eur,gbp,sgd,myr,aud,cad,nzd,zar,inr,php,ngn,pkr,pgk,jpy,krw,cny,twd,hkd,mop,aed,sar";
+  "https://api.frankfurter.dev/v2/rates?base=idr&quotes=usd,eur,gbp,sgd,myr,aud,cad,nzd,zar,inr,php,ngn,pkr,pgk,jpy,krw,cny,twd,hkd,mop,aed,sar,aoa,ars,bhd,bob,brl,chf,clp,cop,crc,cup,cve,dop,egp,gtq,hnl,kwd,mad,mxn,mzn,nio,omr,pab,pen,pyg,qar,stn,uyu,ves,xaf,xof";
 
 // Cache the fetched rate map for an hour so we do not hit the API on every
 // request.
@@ -74,8 +83,8 @@ let inFlightRatesRequest = null;
 export function getImportCurrency(locale = defaultLocale) {
   const localeKey = String(locale || "").toLowerCase();
   return (
-    importCurrencyByLocale[localeKey] ||
-    importCurrencyByLocale[normalizeLocale(locale)] ||
+    localeCurrencies[localeKey] ||
+    localeCurrencies[normalizeLocale(locale)] ||
     baseCurrency
   );
 }
@@ -85,16 +94,9 @@ export function getDefaultCurrencyForLocale(locale = defaultLocale) {
   return getImportCurrency(locale);
 }
 
-// Number of fraction digits a currency should display.
-export function getCurrencyFractionDigits(currency) {
-  return currency === "IDR" || currency === "JPY" || currency === "KRW"
-    ? 0
-    : 2;
-}
-
 // Pure, client-safe conversion from an IDR amount using a precomputed rate.
-// Rounds to two decimals; passes through null/undefined/non-finite values.
-export function convertFromIdr(amountIdr, rate) {
+// Uses the currency's minor-unit precision and passes through invalid values.
+export function convertFromIdr(amountIdr, rate, currency = "USD") {
   if (amountIdr === null || amountIdr === undefined) {
     return amountIdr;
   }
@@ -106,7 +108,8 @@ export function convertFromIdr(amountIdr, rate) {
     return amountIdr;
   }
 
-  return Math.round(numericAmount * numericRate * 100) / 100;
+  const precision = 10 ** getCurrencyFractionDigits(currency);
+  return Math.round(numericAmount * numericRate * precision) / precision;
 }
 
 // Parses the Frankfurter v2 payload into an uppercase-keyed IDR->X rate map.
@@ -221,7 +224,7 @@ export async function getImportConversionRate(locale = defaultLocale) {
   return Number.isFinite(rate) && rate > 0 ? rate : 1;
 }
 
-function convertAmount(amount, rate) {
+function convertAmount(amount, rate, currency) {
   if (amount === null || amount === undefined) {
     return amount;
   }
@@ -238,12 +241,11 @@ function convertAmount(amount, rate) {
 
   const converted = numericAmount * rate;
 
-  // Keep sub-unit precision for small foreign-currency values (e.g. USD),
-  // while whole IDR values pass through unchanged because rate === 1 above.
-  return Math.round(converted * 100) / 100;
+  const precision = 10 ** getCurrencyFractionDigits(currency);
+  return Math.round(converted * precision) / precision;
 }
 
-export function convertVariantImportPrices(variant, rate) {
+export function convertVariantImportPrices(variant, rate, currency = "USD") {
   if (!variant || typeof variant !== "object") {
     return variant;
   }
@@ -276,14 +278,14 @@ export function convertVariantImportPrices(variant, rate) {
     // must stay on the locale default and must not read browser state. The
     // client never reuses these fields for its on-screen display. Convert from
     // the raw IDR snapshot so a double pass still yields the correct result.
-    importPrice: convertAmount(importPriceIdr, rate),
-    importDozenPrice: convertAmount(importDozenPriceIdr, rate),
+    importPrice: convertAmount(importPriceIdr, rate, currency),
+    importDozenPrice: convertAmount(importDozenPriceIdr, rate, currency),
     // fromPrice is the strike-through reference shown alongside the import
     // price (never shown with the local price), so convert it too for a
     // coherent same-currency discount. The original IDR value is preserved
     // on fromPriceLocal for any local-price context that needs it.
     fromPriceLocal: fromPriceIdr,
-    fromPrice: convertAmount(fromPriceIdr, rate),
+    fromPrice: convertAmount(fromPriceIdr, rate, currency),
   };
 }
 
@@ -298,7 +300,9 @@ export async function applyImportCurrency(product, localeOrConversion = defaultL
   );
 
   const variants = Array.isArray(product.variants)
-    ? product.variants.map((variant) => convertVariantImportPrices(variant, rate))
+    ? product.variants.map((variant) =>
+        convertVariantImportPrices(variant, rate, importCurrency)
+      )
     : product.variants;
 
   return {
@@ -358,7 +362,7 @@ export async function applyImportCurrencyToProducts(
 
     const variants = Array.isArray(product.variants)
       ? product.variants.map((variant) =>
-          convertVariantImportPrices(variant, rate)
+          convertVariantImportPrices(variant, rate, importCurrency)
         )
       : product.variants;
 

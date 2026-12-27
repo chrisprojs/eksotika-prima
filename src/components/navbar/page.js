@@ -11,52 +11,17 @@ import {
   getLocalizedPath,
   getPathWithoutLocale,
   getTranslations,
-  regionalEnglishLocales,
 } from "@/lib/i18n";
+import {
+  languageRegionGroups,
+  standaloneLanguageOptions,
+} from "@/lib/localeConfig";
 import { useCurrency } from "@/components/currencyProvider/CurrencyProvider";
 import { CART_UPDATED_EVENT, readCart } from "@/lib/cart";
 
 const localeOptions = {
   id: { flag: "/asset/flags/id.svg", label: "ID", alt: "Bendera Indonesia" },
 };
-
-const englishRegionOptions = [
-  { locale: "en", countryCode: "us", country: "United States", label: "EN" },
-  { locale: "en-gb", countryCode: "gb", country: "United Kingdom", label: "EN-GB" },
-  { locale: "en-au", countryCode: "au", country: "Australia", label: "EN-AU" },
-  { locale: "en-sg", countryCode: "sg", country: "Singapore", label: "EN-SG" },
-  { locale: "en-ca", countryCode: "ca", country: "Canada", label: "EN-CA" },
-  { locale: "en-nz", countryCode: "nz", country: "New Zealand", label: "EN-NZ" },
-  { locale: "en-ie", countryCode: "ie", country: "Ireland", label: "EN-IE" },
-  { locale: "en-za", countryCode: "za", country: "South Africa", label: "EN-ZA" },
-  { locale: "en-my", countryCode: "my", country: "Malaysia", label: "EN-MY" },
-  { locale: "en-in", countryCode: "in", country: "India", label: "EN-IN" },
-  { locale: "en-ph", countryCode: "ph", country: "Philippines", label: "EN-PH" },
-  { locale: "en-ng", countryCode: "ng", country: "Nigeria", label: "EN-NG" },
-  { locale: "en-pk", countryCode: "pk", country: "Pakistan", label: "EN-PK" },
-  { locale: "en-pg", countryCode: "pg", country: "Papua New Guinea", label: "EN-PG" },
-].filter(
-  (option) =>
-    option.locale === "en" || regionalEnglishLocales.includes(option.locale)
-);
-
-const chineseRegionOptions = [
-  { locale: "zh", countryCode: "cn", country: "Mainland China", label: "ZH" },
-  { locale: "zh-tw", countryCode: "tw", country: "Taiwan", label: "ZH-TW" },
-  { locale: "zh-hk", countryCode: "hk", country: "Hong Kong", label: "ZH-HK" },
-  { locale: "zh-mo", countryCode: "mo", country: "Macau", label: "ZH-MO" },
-  { locale: "zh-sg", countryCode: "sg", country: "Singapore", label: "ZH-SG" },
-];
-
-const standaloneLanguageOptions = [
-  { locale: "ja", countryCode: "jp", country: "Japan", label: "JA" },
-  { locale: "ko", countryCode: "kr", country: "South Korea", label: "KO" },
-];
-
-const languageRegionGroups = [
-  { key: "en", locales: englishRegionOptions, ariaLabel: "English regions" },
-  { key: "zh", locales: chineseRegionOptions, ariaLabel: "Chinese regions" },
-];
 
 function getCountryFlagUrl(countryCode) {
   return `https://flagcdn.com/w40/${countryCode}.png`;
@@ -74,8 +39,7 @@ function Navbar() {
   const location = usePathname() || "/";
   const locale = getLocaleFromPathname(location);
   const selectedLocaleOption = [
-    ...englishRegionOptions,
-    ...chineseRegionOptions,
+    ...languageRegionGroups.flatMap((group) => group.locales),
     ...standaloneLanguageOptions,
   ].find((option) => option.locale === locale);
   const activeRegionGroup = languageRegionGroups.find((group) =>
@@ -85,9 +49,9 @@ function Navbar() {
     locale === "id"
       ? localeOptions.id
       : {
-          flag: getCountryFlagUrl(selectedLocaleOption.countryCode),
-          label: selectedLocaleOption.label,
-          alt: `${selectedLocaleOption.country} flag`,
+          flag: getCountryFlagUrl(selectedLocaleOption?.countryCode || "us"),
+          label: selectedLocaleOption?.label || "EN",
+          alt: `${selectedLocaleOption?.country || "United States"} flag`,
         };
   const text = getTranslations(locale).nav;
   const cartItemText = getTranslations(locale).cart.itemCount;
