@@ -135,49 +135,6 @@
   padding: 6px 3px;
 }
 
-.navbar-dropdown-region-heading {
-  display: flex;
-  align-items: center;
-}
-
-.navbar-dropdown-region-heading > .navbar-dropdown-item {
-  flex: 1;
-  min-width: 0;
-}
-
-.navbar-dropdown-expand {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 30px;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: #1a1a1a;
-  cursor: pointer;
-}
-
-.navbar-dropdown-expand:hover {
-  background-color: rgba(20, 83, 45, 0.1);
-}
-
-.navbar-dropdown-expand:focus-visible {
-  outline: 2px solid var(--color-brand-primary);
-  outline-offset: -2px;
-}
-
-.navbar-dropdown-region-options {
-  max-height: 240px;
-  margin: 0 0 4px 8px;
-  padding: 0 0 0 4px;
-  overflow-y: auto;
-  list-style: none;
-  border-left: 1px solid rgba(20, 83, 45, 0.2);
-}
-
 .navbar-dropdown-item {
   display: flex;
   align-items: center;
