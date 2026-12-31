@@ -1,35 +1,52 @@
 import { getSitemapNewsList } from "@/lib/newsService";
 import { getSitemapProducts } from "@/lib/productService";
 import {
+  defaultLocale,
   getContentLocaleForSiteLocale,
-  getLocaleLanguageTag,
+  getLanguageCode,
   getLocalizedUrl,
-  getSiteLocalesForContentLocale,
-  siteLocales,
+  getPrimarySiteLocalesForContentLocale,
 } from "@/lib/i18n";
 import { connection } from "next/server";
+
+const sitemapLocales = [
+  "id",
+  "en",
+  "zh",
+  "ar",
+  "de",
+  "fr",
+  "es",
+  "pt",
+  "ja",
+  "ko",
+];
 
 function alternatesForLocalizedPaths(localizedPaths) {
   return {
     languages: Object.fromEntries(
       Object.entries(localizedPaths).map(([locale, path]) => [
-        getLocaleLanguageTag(locale),
+        getLanguageCode(locale),
         getLocalizedUrl(path, locale),
       ])
+    ),
+    "x-default": getLocalizedUrl(
+      Object.values(localizedPaths)[0],
+      defaultLocale
     ),
   };
 }
 
 function sitemapAlternates(path) {
   const localizedPaths = Object.fromEntries(
-    siteLocales.map((locale) => [locale, path])
+    sitemapLocales.map((locale) => [locale, path])
   );
 
   return alternatesForLocalizedPaths(localizedPaths);
 }
 
 function localizedSitemapEntries(path, options = {}) {
-  return siteLocales.map((locale) => ({
+  return sitemapLocales.map((locale) => ({
     url: getLocalizedUrl(path, locale),
     ...options,
     alternates: sitemapAlternates(path),
@@ -38,7 +55,7 @@ function localizedSitemapEntries(path, options = {}) {
 
 function localizedProductSitemapEntries(product) {
   const supportedLocales = (product.supportedLocales || []).flatMap(
-    getSiteLocalesForContentLocale
+    getPrimarySiteLocalesForContentLocale
   );
   const localizedPaths = Object.fromEntries(
     supportedLocales.map((locale) => [locale, `/product/${product.productId}`])
@@ -54,7 +71,7 @@ function localizedProductSitemapEntries(product) {
 
 function localizedNewsSitemapEntries(news) {
   const supportedLocales = (news.supportedLocales || []).flatMap(
-    getSiteLocalesForContentLocale
+    getPrimarySiteLocalesForContentLocale
   );
   const localizedPaths = Object.fromEntries(
     supportedLocales

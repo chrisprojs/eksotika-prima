@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { ShoppingCart } from "lucide-react";
 import {
   getLocaleFromPathname,
+  getCanonicalLocale,
   getHtmlLanguage,
   getLocalizedPath,
   getPathWithoutLocale,
@@ -30,7 +31,6 @@ function getCountryFlagUrl(countryCode) {
 function Navbar() {
   const [isClicked, setClicked] = useState(false);
   const [openDropdown, setOpenDropdown] = useState(null);
-  const [expandedLanguageGroup, setExpandedLanguageGroup] = useState(null);
   const [cartCount, setCartCount] = useState(0);
   const { currency, setCurrency, supportedCurrencies } = useCurrency();
   const router = useRouter();
@@ -38,13 +38,11 @@ function Navbar() {
   const currencyRef = useRef(null);
   const location = usePathname() || "/";
   const locale = getLocaleFromPathname(location);
+  const canonicalLocale = getCanonicalLocale(locale);
   const selectedLocaleOption = [
     ...languageRegionGroups.flatMap((group) => group.locales),
     ...standaloneLanguageOptions,
-  ].find((option) => option.locale === locale);
-  const activeRegionGroup = languageRegionGroups.find((group) =>
-    group.locales.some((option) => option.locale === locale)
-  );
+  ].find((option) => option.locale === canonicalLocale);
   const activeLocaleOption =
     locale === "id"
       ? localeOptions.id
@@ -77,9 +75,6 @@ function Navbar() {
     }
   };
   const toggleLanguageDropdown = () => {
-    if (openDropdown !== "language") {
-      setExpandedLanguageGroup(activeRegionGroup?.key || null);
-    }
     toggleDropdown("language");
   };
   const selectCurrency = (code) => {
@@ -193,82 +188,32 @@ function Navbar() {
               </li>
               {languageRegionGroups.map((group) => {
                 const primaryOption = group.locales[0];
-                const isExpanded = expandedLanguageGroup === group.key;
+                const isActive = canonicalLocale === primaryOption.locale;
 
                 return (
                   <li
                     key={group.key}
-                    className="navbar-dropdown-region-group"
+                    role="option"
+                    aria-selected={isActive}
                   >
-                    <div className="navbar-dropdown-region-heading">
-                      <button
-                        type="button"
-                        className={`navbar-dropdown-item ${locale === primaryOption.locale ? "active" : ""}`}
-                        onClick={() => selectLocale(primaryOption.locale)}
-                        aria-label={primaryOption.country}
-                      >
-                        <Image
-                          src={getCountryFlagUrl(primaryOption.countryCode)}
-                          alt={`${primaryOption.country} flag`}
-                          className="navbar-dropdown-flag"
-                          width={24}
-                          height={18}
-                          unoptimized
-                        />
-                        <span className="navbar-dropdown-label">
-                          {primaryOption.label}
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        className="navbar-dropdown-expand"
-                        onClick={() =>
-                          setExpandedLanguageGroup((current) =>
-                            current === group.key ? null : group.key
-                          )
-                        }
-                        aria-label={`Choose ${group.ariaLabel}`}
-                        aria-expanded={isExpanded}
-                      >
-                        <span
-                          className={`navbar-dropdown-caret ${isExpanded ? "expanded" : ""}`}
-                          aria-hidden="true"
-                        />
-                      </button>
-                    </div>
-                    {isExpanded && (
-                      <ul
-                        className="navbar-dropdown-region-options"
-                        role="group"
-                        aria-label={group.ariaLabel}
-                      >
-                        {group.locales.map((option) => (
-                          <li
-                            key={option.locale}
-                            role="option"
-                            aria-selected={locale === option.locale}
-                          >
-                            <button
-                              type="button"
-                              className={`navbar-dropdown-item ${locale === option.locale ? "active" : ""}`}
-                              onClick={() => selectLocale(option.locale)}
-                            >
-                              <Image
-                                src={getCountryFlagUrl(option.countryCode)}
-                                alt={`${option.country} flag`}
-                                className="navbar-dropdown-flag"
-                                width={24}
-                                height={18}
-                                unoptimized
-                              />
-                              <span className="navbar-dropdown-label">
-                                {option.label}
-                              </span>
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
+                    <button
+                      type="button"
+                      className={`navbar-dropdown-item ${isActive ? "active" : ""}`}
+                      onClick={() => selectLocale(primaryOption.locale)}
+                      aria-label={primaryOption.country}
+                    >
+                      <Image
+                        src={getCountryFlagUrl(primaryOption.countryCode)}
+                        alt={`${primaryOption.country} flag`}
+                        className="navbar-dropdown-flag"
+                        width={24}
+                        height={18}
+                        unoptimized
+                      />
+                      <span className="navbar-dropdown-label">
+                        {primaryOption.label}
+                      </span>
+                    </button>
                   </li>
                 );
               })}

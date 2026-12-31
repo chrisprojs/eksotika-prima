@@ -53,10 +53,12 @@ export function getLocaleLanguageTag(locale = defaultLocale) {
   return localeLanguageTags[String(locale || "").toLowerCase()] || "id-ID";
 }
 
-export function getHtmlLanguage(locale = defaultLocale) {
-  const localeKey = String(locale || "").toLowerCase();
+export function getLanguageCode(locale = defaultLocale) {
+  return getCanonicalLocale(locale).split("-")[0];
+}
 
-  return localeKey === defaultLocale ? "id" : getLocaleLanguageTag(localeKey);
+export function getHtmlLanguage(locale = defaultLocale) {
+  return getLanguageCode(locale);
 }
 
 export function getPathWithoutLocale(pathname = "/") {
@@ -87,13 +89,35 @@ export function getLocalizedUrl(path = "/", locale = defaultLocale) {
   return `${siteUrl}${getLocalizedPath(path, locale)}`;
 }
 
+export function getCanonicalLocale(locale = defaultLocale) {
+  const localeKey = String(locale || "").toLowerCase();
+  const languageGroup = languageRegionGroups.find((group) =>
+    group.locales.some((entry) => entry.locale === localeKey)
+  );
+
+  if (languageGroup) {
+    return languageGroup.key;
+  }
+  if (standaloneLanguageOptions.some((entry) => entry.locale === localeKey)) {
+    return localeKey;
+  }
+  return defaultLocale;
+}
+
 export function getMetadataAlternates(path = "/", locale = defaultLocale) {
+  const canonicalLocale = getCanonicalLocale(locale);
+  const primaryLocales = [
+    defaultLocale,
+    ...languageRegionGroups.map(({ key }) => key),
+    ...standaloneLanguageOptions.map(({ locale: siteLocale }) => siteLocale),
+  ];
+
   return {
-    canonical: getLocalizedUrl(path, locale),
+    canonical: getLocalizedUrl(path, canonicalLocale),
     languages: Object.fromEntries([
-      ...siteLocales.map((siteLocale) => [
-        getLocaleLanguageTag(siteLocale),
-        getLocalizedUrl(path, siteLocale),
+      ...primaryLocales.map((primaryLocale) => [
+        getLanguageCode(primaryLocale),
+        getLocalizedUrl(path, primaryLocale),
       ]),
       ["x-default", getLocalizedUrl(path, defaultLocale)],
     ]),
@@ -164,6 +188,22 @@ export function getSiteLocalesForContentLocale(locale) {
   );
   if (languageGroup) {
     return languageGroup.locales.map(({ locale: siteLocale }) => siteLocale);
+  }
+  if (standaloneLanguageOptions.some((entry) => entry.locale === localeKey)) {
+    return [localeKey];
+  }
+  return [defaultLocale];
+}
+
+export function getPrimarySiteLocalesForContentLocale(locale) {
+  const localeKey = String(locale || "").toLowerCase();
+  const languageGroup = languageRegionGroups.find(
+    (group) =>
+      group.key === localeKey ||
+      group.locales.some((entry) => entry.locale === localeKey)
+  );
+  if (languageGroup) {
+    return [languageGroup.key];
   }
   if (standaloneLanguageOptions.some((entry) => entry.locale === localeKey)) {
     return [localeKey];
